@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LINUX SB 现代化界面
 // @namespace    https://linux.sb/
-// @version      0.9.3
+// @version      0.9.10
 // @description  将 LINUX SB 重排为现代三栏卡片界面，全面对齐现代设计规范，保留原站登录、发帖、分页和主题功能。
 // @author       You
 // @match        https://linux.sb/*
@@ -31,6 +31,7 @@
   let sharedSidebarFetch = null;
   let sharedSidebarCacheValue = '';
   const middlePageCache = new Map();
+  const readTopicKeys = new Set();
   const profileCountFetches = new Map();
   const PROFILE_COUNT_CACHE_KEY = `${NS}:profile-counts:v1`;
   const PROFILE_COUNT_CACHE_TTL = 10 * 60 * 1000;
@@ -619,6 +620,8 @@
       position: relative;
       order: 4;
       margin-left: 4px;
+      padding-bottom: 10px;
+      margin-bottom: -10px;
     }
     .${NS}__user-menu-wrap:hover .${NS}__header-avatar {
       transform: scale(1.05);
@@ -634,8 +637,11 @@
     .${NS}__user-dropdown {
       position: absolute;
       right: 0;
-      top: calc(100% + 10px);
-      width: 230px;
+      top: 100%;
+      width: 288px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      scrollbar-width: thin;
       border-radius: 14px;
       background: var(--lsbm-panel);
       box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
@@ -645,8 +651,8 @@
       opacity: 0;
       pointer-events: none;
       visibility: hidden;
-      transform: translateY(8px);
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(6px);
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
     }
     .${NS}__user-dropdown::before {
       content: "";
@@ -702,6 +708,22 @@
     .${NS}__ud-group {
       display: grid;
       gap: 2px;
+    }
+    .${NS}__ud-group--grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 3px;
+    }
+    html.${NS} .${NS}__user-dropdown .${NS}__ud-group--grid a.${NS}__ud-item,
+    html.${NS} .${NS}__user-dropdown .${NS}__ud-group--grid button.${NS}__ud-item {
+      min-height: 32px !important;
+      padding: 6px 8px !important;
+      gap: 7px !important;
+      font-size: 12.5px !important;
+    }
+    html.${NS} .${NS}__user-dropdown .${NS}__ud-group--grid .${NS}__ud-item span {
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
     }
     html.${NS} .${NS}__user-dropdown a.${NS}__ud-item,
     html.${NS} .${NS}__user-dropdown button.${NS}__ud-item,
@@ -1497,7 +1519,12 @@
       gap: 6px;
       min-width: 0;
     }
+    html.${NS} .post-title-row > :not(.post-title) {
+      flex-shrink: 0 !important;
+      white-space: nowrap !important;
+    }
     html.${NS} .post-title {
+      flex: 0 1 auto;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1716,10 +1743,21 @@
       font-weight: 700 !important;
       line-height: 1.25 !important;
     }
+    html.${NS} .red-packet-title-tags,
     html.${NS} .red-packet-title-status {
+      flex-shrink: 0 !important;
+      white-space: nowrap !important;
+      word-break: keep-all !important;
+    }
+    html.${NS} .red-packet-title-status {
+      display: inline-flex !important;
+      align-items: center !important;
+      height: 20px !important;
+      padding: 0 6px !important;
       border-radius: 4px !important;
       font-size: 11px !important;
       font-weight: 600 !important;
+      line-height: 1 !important;
     }
 
     /* Post Row Right Metrics */
@@ -2647,6 +2685,15 @@
       max-width: 100% !important;
       overflow: hidden !important;
     }
+    html.${NS} .post-list > .post-item > .user-block-hidden-placeholder {
+      grid-column: 1 / -1 !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      display: flex !important;
+      align-items: center !important;
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+    }
     html.${NS} .topic-post-list > .post-entry .post-avatar,
     html.${NS} .topic-post-list > .post-entry .post-avatar .avatar-img,
     html.${NS} .topic-post-list > .post-entry .post-avatar img {
@@ -3427,9 +3474,18 @@
       if (dropdown) {
         const realName = document.querySelector('.sidebar .user-card .user-name')?.textContent?.replace(/\s+/g, ' ').trim() || '我的账号';
         const realBadge = document.querySelector('.sidebar .user-card .gacha-title-badge')?.cloneNode(true);
-        const nativeUserLinks = [...document.querySelectorAll('.sidebar .user-card .user-links a[href]')]
-          .map((a) => ({ label: a.textContent.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href') || '' }))
-          .filter((item) => item.label && isUsableHref(item.href));
+        const seenUserLinkKeys = new Set();
+        const nativeUserLinks = [];
+        document.querySelectorAll('.sidebar .user-card .user-links a[href]').forEach((a) => {
+          const label = a.textContent.replace(/\s+/g, ' ').replace(/\d+\+?$/, '').trim();
+          const href = a.getAttribute('href') || '';
+          const key = normalizeLinkLabel(label);
+          if (!key || !isUsableHref(href) || seenUserLinkKeys.has(key)) return;
+          seenUserLinkKeys.add(key);
+          const svgEl = a.querySelector('svg');
+          const iconHtml = svgEl ? svgEl.outerHTML : '';
+          nativeUserLinks.push({ label, href, iconHtml });
+        });
         const ddSig = `${realName}|${realBadge?.textContent?.trim() || ''}|${nativeUserLinks.map((i) => `${i.label}:${i.href}`).join(',')}`;
         if (dropdown.dataset.lsbDdSig !== ddSig) {
           const dropdownLinks = {
@@ -3443,8 +3499,8 @@
             profile: routeHref('profile'),
             logout: routeHref('logout')
           };
-          const dropdownLink = (href, icon, label, extra = '') => href
-            ? `<a href="${escapeAttr(href)}" class="${NS}__ud-item ${extra}">${getSvg(icon)}<span>${escapeAttr(label)}</span></a>`
+          const dropdownLink = (href, icon, label, extra = '', rawSvg = '') => href
+            ? `<a href="${escapeAttr(href)}" class="${NS}__ud-item ${extra}">${rawSvg || getSvg(icon)}<span>${escapeAttr(label)}</span></a>`
             : '';
           const coreLabels = new Set(['我的主题', '我的回帖', '我的回复', '我的收藏', '我的积分', '我的通知', '邀请中心', '用户榜单', '个人设置', '退出登录']);
           const extraLinks = nativeUserLinks.filter((item) => !coreLabels.has(normalizeLinkLabel(item.label)));
@@ -3455,7 +3511,7 @@
               </div>
             </div>
             <div class="${NS}__ud-divider"></div>
-            <div class="${NS}__ud-group">
+            <div class="${NS}__ud-group ${NS}__ud-group--grid">
               ${dropdownLink(dropdownLinks.topics, 'document', '我的主题')}
               ${dropdownLink(dropdownLinks.replies, 'chat', '我的回帖')}
               ${dropdownLink(dropdownLinks.favorites, 'bookmark', '我的收藏')}
@@ -3463,19 +3519,19 @@
             </div>
             ${extraLinks.length ? `
               <div class="${NS}__ud-divider"></div>
-              <div class="${NS}__ud-group">
-                ${extraLinks.map((item) => dropdownLink(item.href, 'award', item.label)).join('')}
+              <div class="${NS}__ud-group ${NS}__ud-group--grid">
+                ${extraLinks.map((item) => dropdownLink(item.href, 'award', item.label, '', item.iconHtml)).join('')}
               </div>
             ` : ''}
             <div class="${NS}__ud-divider"></div>
-            <div class="${NS}__ud-group">
+            <div class="${NS}__ud-group ${NS}__ud-group--grid">
               ${dropdownLink(dropdownLinks.notifications, 'bell', '我的通知')}
               ${dropdownLink(dropdownLinks.invite, 'gift', '邀请中心')}
               ${dropdownLink(dropdownLinks.leaderboard, 'chart', '用户榜单')}
               <button type="button" class="${NS}__ud-item" data-lsb-action="toggle-theme">${getSvg('moon')}<span>主题切换</span></button>
             </div>
             <div class="${NS}__ud-divider"></div>
-            <div class="${NS}__ud-group">
+            <div class="${NS}__ud-group ${NS}__ud-group--grid">
               ${dropdownLink(dropdownLinks.profile, 'gear', '个人设置')}
               ${dropdownLink(dropdownLinks.logout, 'logout', '退出登录', `${NS}__ud-item--danger`)}
             </div>
@@ -4065,10 +4121,47 @@
     }
   }
 
+  function topicReadKey(href) {
+    if (!href) return '';
+    try {
+      const url = new URL(href, location.href);
+      const pathMatch = url.pathname.match(/\/topic\/([^/?#]+)/i);
+      if (pathMatch) return `topic:${pathMatch[1]}`;
+      if (url.searchParams.get('a') === 'topic' && url.searchParams.get('id')) {
+        return `topic:${url.searchParams.get('id')}`;
+      }
+      return '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function clearUnreadBadgeInRoot(root, key) {
+    if (!root || !key) return;
+    root.querySelectorAll('.post-list:not(.topic-post-list) > .post-item').forEach((row) => {
+      const titleHref = row.querySelector('.post-title[href]')?.href || row.querySelector('.post-title[href]')?.getAttribute('href') || '';
+      if (topicReadKey(titleHref) === key) {
+        row.querySelectorAll('.unread-topic-notice, .topic-stamp-unread, .stamp-unread').forEach((badge) => badge.remove());
+      }
+    });
+  }
+
+  function markTopicRead(href) {
+    const key = topicReadKey(href);
+    if (!key) return;
+    readTopicKeys.add(key);
+    clearUnreadBadgeInRoot(document, key);
+    middlePageCache.forEach((entry) => clearUnreadBadgeInRoot(entry?.main, key));
+  }
+
   function enhanceTopicRows() {
     // Detail replies share .post-list/.post-item with the home feed. Keep metrics off reply floors.
     document.querySelectorAll(`.topic-post-list .${NS}__row-metrics`).forEach((metrics) => metrics.remove());
     document.querySelectorAll('.forum-main .post-list:not(.topic-post-list) > .post-item').forEach((row, index) => {
+      const rowTitleHref = row.querySelector('.post-title[href]')?.href || '';
+      if (rowTitleHref && readTopicKeys.has(topicReadKey(rowTitleHref))) {
+        row.querySelectorAll('.unread-topic-notice, .topic-stamp-unread, .stamp-unread').forEach((badge) => badge.remove());
+      }
       const hasNativeStats = Boolean(row.querySelector('.post-list-stats'));
 
       // Modern live site .post-meta already contains clickable forum badge, author link,
@@ -4449,8 +4542,17 @@
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   }
 
+  function hasFullForumShell() {
+    return Boolean(
+      document.querySelector('.forum-layout > .forum-main')
+      && document.querySelector('.forum-layout > .sidebar')
+      && !document.querySelector('.search-page, .meilisearch-search-page')
+    );
+  }
+
   function topicLinkForMiddleNavigation(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+    if (!hasFullForumShell()) return null;
     const link = event.target.closest?.('a[href]');
     if (!link || link.hasAttribute('download')) return null;
     let url;
@@ -4459,7 +4561,7 @@
     const topicRoute = /\/topic\/[^/?#]+\/?$/i.test(url.pathname)
       || (url.searchParams.get('a') === 'topic' && Boolean(url.searchParams.get('id')));
     const topicSurface = link.matches('.post-title,.daily-hot-topics-list a') || topicRoute;
-    return topicSurface && document.querySelector('.forum-main') ? url : null;
+    return topicSurface ? url : null;
   }
 
   function findNextPageHref(root, baseUrl = location.href) {
@@ -4619,6 +4721,9 @@
         const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
         const main = parsed.querySelector('.forum-main');
         if (!main) throw new Error('目标页面缺少主内容区域');
+        if (parsed.querySelector('.forum-layout > .sidebar') && !document.querySelector('.forum-layout > .sidebar')) {
+          throw new Error('当前页面缺少侧边栏容器，改用完整跳转');
+        }
         absolutizeElementUrls(main, response.url || targetUrl.href);
         destination = { main, title: parsed.title || document.title };
         middlePageCache.set(targetKey, destination);
@@ -4641,6 +4746,7 @@
         }, '', targetUrl.href);
       }
       initializeMiddleQuoteThreads(targetUrl.href);
+      markTopicRead(targetUrl.href);
       setupMiddleInfiniteScroll(destination.main);
       window.scrollTo(0, Math.max(0, Number(scrollY) || 0));
       invalidateRouteHrefCache();
@@ -4694,9 +4800,10 @@
         return;
       }
       // Keep section, tab, and follow-subtab switches inside the current shell for seamless middle-only updates.
-      const isShellNavigation = target.matches(
-        `.${NS}__left .${NS}__nav a, .${NS}__left-forums a, .topic-toolbar .tab-bar a, .${NS}__toolbar-filter-option, .user-follow-subtabs a`
-      )
+      const isShellNavigation = hasFullForumShell()
+        && target.matches(
+          `.${NS}__left .${NS}__nav a, .${NS}__left-forums a, .topic-toolbar .tab-bar a, .${NS}__toolbar-filter-option, .user-follow-subtabs a`
+        )
         && target.getAttribute('target') !== '_blank'
         && !target.matches('.post-title, .daily-hot-topics-list a')
         && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -4766,6 +4873,28 @@
         closeToolbarFilter();
       }
     });
+    // Native quick_reply_watch_submit only binds if the page initially loaded on a topic page.
+    // When a topic is opened via middle-only navigation from the home feed, collapse the inline
+    // quick-reply panel cleanly after bbs1:reply-saved fires.
+    document.addEventListener('bbs1:reply-saved', (event) => {
+      const detail = event.detail || {};
+      const panel = document.getElementById('reply');
+      const form = panel?.querySelector('.ajax-reply-form');
+      if (!panel || !form || (detail.form && detail.form !== form)) return;
+      if (!panel.parentElement?.classList.contains('quick-reply-slot')) return;
+      queueMicrotask(() => {
+        if (!panel.parentElement?.classList.contains('quick-reply-slot')) return;
+        const host = panel.parentElement.closest('.post-entry');
+        if (host && detail.reply instanceof Element) {
+          detail.reply.classList.add('quick-reply-new-reply');
+          host.after(detail.reply);
+        }
+        panel.querySelector('[data-quick-reply-collapse]')?.click();
+        if (detail.reply instanceof Element) {
+          detail.reply.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      });
+    });
 
     // Warm the browser cache while the user is aiming at a topic. This keeps
     // normal native navigation semantics, but removes a network round trip
@@ -4815,9 +4944,11 @@
       closeSettings();
       closeToolbarFilter();
       if (getValue('topicNewTab', false)) {
+        markTopicRead(url.href);
         window.open(url.href, '_blank', 'noopener');
         return;
       }
+      markTopicRead(url.href);
       navigateMiddle(url.href, { push: true });
     });
     window.addEventListener('popstate', (event) => {
