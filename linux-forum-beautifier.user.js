@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LINUX SB 现代化界面
 // @namespace    https://linux.sb/
-// @version      0.8.9
+// @version      0.9.3
 // @description  将 LINUX SB 重排为现代三栏卡片界面，全面对齐现代设计规范，保留原站登录、发帖、分页和主题功能。
 // @author       You
 // @match        https://linux.sb/*
@@ -39,6 +39,7 @@
   let displayedMiddleUrl = location.href;
   let historyScrollScheduled = false;
   let middleNavigationPending = false;
+  let middleInfiniteObserver = null;
 
   // Apply the theme marker before the first paint so the native layout never flashes.
   document.documentElement?.classList.add(NS, BOOTING_CLASS);
@@ -98,24 +99,28 @@
   function routeHref(name) {
     if (routeHrefCache.has(name)) return routeHrefCache.get(name);
     const routes = {
-      home: () => findNativeHref(['全部主题', '全部']) || '/',
+      home: () => findNativeHref(['全部主题', '全部', '社区首页']) || '/',
+      following: () => findNativeHref(['我的关注', '关注'], '.forum-enhancements-left-navigation a[href],.tab-bar a[href],a[href*="sort=following"]') || '/index.php?sort=following',
       featured: () => findNativeHref(['精华', '精选']) || '/topic_featured',
-      technology: () => findNativeHref('技术交流', '.forum-link[href],a[href*="/forum/"]') || '/forum/4',
-      resources: () => findNativeHref('资源分享', '.forum-link[href],a[href*="/forum/"]') || '/forum/3',
-      questions: () => findNativeHref('求助问答', '.forum-link[href],a[href*="/forum/"]') || '/forum/5',
-      announcements: () => findNativeHref('社区公告', '.forum-link[href],a[href*="/forum/"]') || '/forum/9',
-      leaderboard: () => findNativeHref('用户榜单') || '/leaderboard',
+      technology: () => findNativeHref('技术交流', '.forum-enhancements-left-navigation a[href],.forum-link[href],a[href*="/forum/"]') || '/forum/4',
+      resources: () => findNativeHref('资源分享', '.forum-enhancements-left-navigation a[href],.forum-link[href],a[href*="/forum/"]') || '/forum/3',
+      questions: () => findNativeHref('求助问答', '.forum-enhancements-left-navigation a[href],.forum-link[href],a[href*="/forum/"]') || '/forum/5',
+      announcements: () => findNativeHref('社区公告', '.forum-enhancements-left-navigation a[href],.forum-link[href],a[href*="/forum/"]') || '/forum/9',
+      leaderboard: () => findNativeHref('用户榜单') || '/leaderboard?type=points',
       myPies: () => findNativeHref('我的烧饼', '.top a[href],.user-links a[href],.feature-links a[href],.user-menu a[href],.nav-mine-menu a[href],.user-actions a[href],.quick-actions a[href]'),
       titleCenter: () => findNativeHref('称号中心', '.top a[href],.forum-enhancements-top-menu a[href],.user-links a[href],.feature-links a[href],.user-menu a[href],.nav-mine-menu a[href],.user-actions a[href],.quick-actions a[href]'),
+      nodeCenter: () => findNativeHref('节点中心', '.top a[href],.forum-enhancements-top-menu a[href],.user-links a[href]'),
+      oauthApps: () => findNativeHref('应用接入', '.top a[href],.forum-enhancements-top-menu a[href],.user-links a[href]'),
+      shop: () => findNativeHref('烧饼商店', '.top a[href],.forum-enhancements-top-menu a[href]'),
       taotie: () => findNativeHref(['淘贴中心', '淘帖中心'], '.top a[href],.forum-enhancements-top-menu a[href],.user-links a[href],.feature-links a[href],.user-menu a[href],.nav-mine-menu a[href],.user-actions a[href],.quick-actions a[href]'),
       verification: () => findNativeHref(['认证中心', '认证'], '.top a[href],.forum-enhancements-top-menu a[href],.user-links a[href],.feature-links a[href],.user-menu a[href],.nav-mine-menu a[href],.user-actions a[href],.quick-actions a[href]'),
-      topics: () => findNativeHref(['我的主题', '主题'], '.user-card a[href],.user-menu a[href],.user-actions a[href]') || userTabHref('topics'),
-      replies: () => findNativeHref(['我的回复', '我的回帖', '回复'], '.user-card a[href],.user-menu a[href],.user-actions a[href]') || userTabHref('replies'),
-      favorites: () => findNativeHref(['我的收藏', '收藏'], '.user-card a[href],.user-menu a[href],.user-actions a[href]') || userTabHref('favorites'),
-      points: () => findNativeHref(['我的积分', '积分明细', '积分'], '.user-card a[href],.user-menu a[href],.nav-mine-menu a[href],.user-actions a[href],.user-links a[href],.feature-links a[href]') || userTabHref('points'),
-      notifications: () => findNativeHref(['我的通知', '通知', '我的消息'], '.user-card a[href],.user-menu a[href],.user-actions a[href],.nav-mine-menu a[href],.user-links a[href],.feature-links a[href]') || userTabHref('notifications'),
-      profile: () => findNativeHref(['个人设置', '编辑资料'], '.user-menu a[href],.nav-mine-menu a[href]') || (currentUserHref() ? '/profile' : ''),
-      invite: () => findNativeHref(['邀请中心', '邀请码'], '.user-menu a[href],.nav-mine-menu a[href],.quick-actions a[href]'),
+      topics: () => findNativeHref(['我的主题', '主题'], '.user-card a[href],.user-links a[href],.user-menu a[href],.user-actions a[href]') || userTabHref('topics'),
+      replies: () => findNativeHref(['我的回复', '我的回帖', '回复'], '.user-card a[href],.user-links a[href],.user-menu a[href],.user-actions a[href]') || userTabHref('replies'),
+      favorites: () => findNativeHref(['我的收藏', '收藏'], '.user-card a[href],.user-links a[href],.user-menu a[href],.user-actions a[href]') || userTabHref('favorites'),
+      points: () => findNativeHref(['我的积分', '积分明细', '积分'], '.user-card a[href],.user-links a[href],.user-menu a[href],.nav-mine-menu a[href],.user-actions a[href],.feature-links a[href]') || userTabHref('points'),
+      notifications: () => findNativeHref(['我的通知', '通知', '我的消息'], '.user-card a[href],.user-links a[href],.user-menu a[href],.user-actions a[href],.nav-mine-menu a[href],.feature-links a[href]') || userTabHref('notifications'),
+      profile: () => findNativeHref(['个人设置', '编辑资料'], '.user-links a[href],.user-menu a[href],.nav-mine-menu a[href]') || (currentUserHref() ? '/profile' : ''),
+      invite: () => findNativeHref(['邀请中心', '邀请码'], '.top a[href],.forum-enhancements-top-menu a[href],.user-links a[href],.user-menu a[href],.nav-mine-menu a[href],.quick-actions a[href]'),
       logout: () => findNativeHref('退出登录', '.user-menu a[href],.nav-mine-menu a[href],a[href*="logout"]'),
       login: () => findNativeHref('登录', 'a[href*="login"]') || '/login',
       newTopic: () => findNativeHref(['发布新帖', '发帖'], 'a[href]') || '/topic_edit'
@@ -254,6 +259,8 @@
     'calendar': `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
     'moon': `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`,
     'gift': `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>`,
+    'heart': `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`,
+    'chevron-down': `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`,
     'logout': `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>`
   };
 
@@ -278,7 +285,7 @@
       --lsbm-shadow: 0 4px 20px rgba(0, 0, 0, 0.025);
       --lsbm-page: 1540px;
     }
-    html.${NS}[data-themes-color-mode="dark"] {
+    html.${NS}:is([data-themes-color-mode="dark"], [data-color-scheme-dark-mode-theme="dark"], [data-dark-mode-theme="dark"]) {
       --lsbm-accent: #51c995;
       --lsbm-accent-hover: #6dd9a9;
       --lsbm-accent-soft: #18382c;
@@ -289,6 +296,10 @@
       --lsbm-muted: #72808a;
       --lsbm-line: #2b3236;
       --lsbm-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+    }
+    /* Hide the native fixed left rail so it never overlaps the custom left column. */
+    html.${NS} .forum-enhancements-left-fixed {
+      display: none !important;
     }
     html.${NS}, html.${NS} body {
       background: var(--lsbm-bg) !important;
@@ -345,6 +356,61 @@
     html.${NS} .top .bar-right {
       display: flex;
       align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    html.${NS} .top .meilisearch-search-top-form {
+      order: 1;
+      flex: 0 1 200px !important;
+      width: clamp(130px, 14vw, 200px) !important;
+      height: 36px !important;
+      margin: 0 4px 0 0 !important;
+      padding: 0 6px 0 12px !important;
+      border: 1px solid var(--lsbm-line) !important;
+      border-radius: 18px !important;
+      background: var(--lsbm-bg) !important;
+      box-shadow: none !important;
+      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease !important;
+    }
+    html.${NS} .top .meilisearch-search-top-form:focus-within {
+      background: var(--lsbm-panel) !important;
+      border-color: var(--lsbm-accent) !important;
+      box-shadow: 0 0 0 3px rgba(0, 185, 107, 0.12) !important;
+    }
+    html.${NS} .top .meilisearch-search-top-form input[type="search"] {
+      padding: 0 4px !important;
+      color: var(--lsbm-text) !important;
+      font-size: 13px !important;
+    }
+    html.${NS} .top .meilisearch-search-top-form button {
+      width: 28px !important;
+      flex: 0 0 28px !important;
+      border-radius: 50% !important;
+      color: var(--lsbm-muted) !important;
+      background: transparent !important;
+    }
+    html.${NS} .top .meilisearch-search-top-form button:hover {
+      color: var(--lsbm-accent) !important;
+      background: transparent !important;
+    }
+    html.${NS} .top .bar-action-group-after-search {
+      order: 2;
+      display: inline-flex;
+      align-items: center;
+    }
+    html.${NS} .top .color-scheme-top-link {
+      width: 34px !important;
+      height: 34px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      border-radius: 50% !important;
+      color: var(--lsbm-secondary) !important;
+      transition: background 0.15s, color 0.15s !important;
+    }
+    html.${NS} .top .color-scheme-top-link:hover {
+      background: var(--lsbm-bg) !important;
+      color: var(--lsbm-accent) !important;
     }
     html.${NS} .top .search-form,
     html.${NS} .top .search-page-link {
@@ -469,8 +535,8 @@
       order: 3;
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-left: auto;
+      gap: 4px;
+      margin-left: 2px;
       white-space: nowrap;
       position: relative;
       z-index: 11;
@@ -480,12 +546,24 @@
       color: var(--lsbm-secondary);
       font-size: 13px;
       text-decoration: none;
-      padding: 6px 8px;
+      padding: 6px 7px;
       border-radius: 6px;
-      transition: color 0.15s;
+      transition: color 0.15s, background 0.15s;
     }
     .${NS}__top-actions a:hover {
       color: var(--lsbm-accent);
+      background: var(--lsbm-accent-soft);
+    }
+    @media (max-width: 1380px) {
+      html.${NS} .top .brand .brand-full {
+        display: none !important;
+      }
+      html.${NS} .top .brand .brand-mobile {
+        display: inline !important;
+      }
+      html.${NS} .top .brand {
+        min-width: 0;
+      }
     }
     .${NS}__icon-btn {
       position: relative;
@@ -805,6 +883,15 @@
       grid-row: 1;
       position: sticky;
       top: 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .${NS}__left::-webkit-scrollbar {
+      display: none;
     }
     .${NS}__left-panel {
       padding: 12px;
@@ -814,7 +901,6 @@
       border-radius: var(--lsbm-radius);
       background: var(--lsbm-panel);
       box-shadow: var(--lsbm-shadow);
-      min-height: calc(100vh - 100px);
     }
     .${NS}__nav {
       display: grid;
@@ -930,13 +1016,16 @@
       width: 5px;
       height: 5px;
       border-radius: 50%;
-      background: #1677ff;
+      background: var(--forum-enhancements-color, #1677ff);
       pointer-events: none;
     }
-    html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list > li:nth-child(2n)::before { background: #536b95; }
-    html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list > li:nth-child(4n)::before { background: #f52269; }
-    html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list > li:nth-child(5n)::before { background: #389e0d; }
-    html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list > li:nth-child(7n)::before { background: #9a6548; }
+    html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list > li:not([style*="--forum-enhancements-color"]):nth-child(2n)::before { background: #536b95; }
+    html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list > li:not([style*="--forum-enhancements-color"]):nth-child(4n)::before { background: #f52269; }
+    html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list > li:not([style*="--forum-enhancements-color"]):nth-child(5n)::before { background: #389e0d; }
+    html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list > li:not([style*="--forum-enhancements-color"]):nth-child(7n)::before { background: #9a6548; }
+    html.${NS} .${NS}__left-forums .forum-enhancements-left-dot {
+      display: none !important;
+    }
     html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list a {
       width: 100% !important;
       min-height: 45px !important;
@@ -989,9 +1078,135 @@
       border-radius: 12px;
       background: linear-gradient(180deg, #fffdf8 0%, #fff9ec 100%);
     }
-    html.${NS}[data-themes-color-mode="dark"] .${NS}__vip-card {
+    html.${NS}:is([data-themes-color-mode="dark"], [data-color-scheme-dark-mode-theme="dark"], [data-dark-mode-theme="dark"]) .${NS}__vip-card {
       border-color: #3d3522;
       background: linear-gradient(180deg, #221e16 0%, #1a1711 100%);
+    }
+
+    /* Left Sidebar Native Widgets: 站务公告 & 24小时之星 */
+    .${NS}__left-card {
+      padding: 12px 14px;
+      border: 1px solid var(--lsbm-line);
+      border-radius: var(--lsbm-radius);
+      background: var(--lsbm-panel);
+      box-shadow: var(--lsbm-shadow);
+    }
+    .${NS}__left-card-title {
+      margin: 0 0 8px;
+      color: var(--lsbm-text);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .${NS}__left-announcements ul {
+      display: grid;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .${NS}__left-announcements li {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .${NS}__left-announcements a {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      min-height: 30px !important;
+      padding: 5px 9px !important;
+      border-radius: 8px !important;
+      background: var(--lsbm-bg) !important;
+      color: var(--lsbm-secondary) !important;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      text-decoration: none !important;
+      transition: background 0.15s, color 0.15s !important;
+    }
+    .${NS}__left-announcements a:hover {
+      background: var(--lsbm-accent-soft) !important;
+      color: var(--lsbm-accent) !important;
+    }
+    .${NS}__left-stars .daily_star_item {
+      padding: 8px 0;
+      border-top: 1px solid var(--lsbm-line);
+    }
+    .${NS}__left-stars .daily_star_item:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+    .${NS}__left-stars .daily_star_item:last-child {
+      padding-bottom: 0;
+    }
+    .${NS}__left-stars .daily_star_heading {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 6px;
+      color: var(--lsbm-text);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .${NS}__left-stars .daily_star_mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--lsbm-accent-soft);
+      color: var(--lsbm-accent);
+      font-size: 10px;
+    }
+    .${NS}__left-stars .daily_star_user {
+      display: flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+      padding: 4px 6px !important;
+      border-radius: 8px !important;
+      color: var(--lsbm-text) !important;
+      text-decoration: none !important;
+      transition: background 0.15s !important;
+    }
+    .${NS}__left-stars .daily_star_user:hover {
+      background: var(--lsbm-bg) !important;
+    }
+    .${NS}__left-stars .daily_star_avatar {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      border-radius: 50%;
+      overflow: hidden;
+    }
+    .${NS}__left-stars .daily_star_avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .${NS}__left-stars .daily_star_info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+    .${NS}__left-stars .daily_star_info strong {
+      color: var(--lsbm-text);
+      font-size: 12px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .${NS}__left-stars .daily_star_info > span {
+      color: var(--lsbm-muted);
+      font-size: 11px;
+    }
+    .${NS}__left-stars .daily_star_info b {
+      color: var(--lsbm-accent);
+      font-weight: 700;
     }
     .${NS}__vip-header {
       display: flex;
@@ -1188,8 +1403,8 @@
     html.${NS} .topic-toolbar a[href*="block"],
     html.${NS} .topic-toolbar a[href*="shield"],
     html.${NS} .topic-toolbar button:not(.tab):not(.${NS}__toolbar-filter-trigger) {
-      padding: 4px 8px !important;
-      border-radius: 6px !important;
+      padding: 4px 9px !important;
+      border-radius: 7px !important;
       border: 1px solid var(--lsbm-line) !important;
       background: var(--lsbm-bg) !important;
       color: var(--lsbm-secondary) !important;
@@ -1197,8 +1412,32 @@
       text-decoration: none !important;
       display: inline-flex !important;
       align-items: center !important;
-      gap: 4px !important;
+      gap: 5px !important;
       margin-left: 8px !important;
+      cursor: pointer !important;
+      transition: border-color 0.15s, color 0.15s, background 0.15s !important;
+    }
+    html.${NS} .topic-toolbar .home-keyword-filter-button:hover {
+      border-color: var(--lsbm-accent) !important;
+      color: var(--lsbm-accent) !important;
+      background: var(--lsbm-accent-soft) !important;
+    }
+    html.${NS} .topic-toolbar .home-keyword-filter-count {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      min-width: 18px !important;
+      height: 18px !important;
+      padding: 0 5px !important;
+      border-radius: 999px !important;
+      background: var(--lsbm-accent-soft) !important;
+      color: var(--lsbm-accent) !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      line-height: 1 !important;
+    }
+    html.${NS} .topic-toolbar .home-keyword-filter-count[hidden] {
+      display: none !important;
     }
 
     /* Post / Topic List */
@@ -1360,13 +1599,79 @@
 
     /* Meta Info */
     html.${NS} .post-meta {
-      margin-top: 4px !important;
-      display: flex;
-      align-items: center;
-      gap: 6px !important;
+      margin-top: 5px !important;
+      display: flex !important;
+      align-items: center !important;
+      flex-wrap: wrap !important;
+      gap: 6px 10px !important;
       color: var(--lsbm-muted) !important;
       font-size: 12px !important;
-      line-height: 1.3;
+      line-height: 1.35 !important;
+    }
+    html.${NS} .post-meta .post-forum-meta,
+    html.${NS} .post-meta .post-list-mobile-replies {
+      display: none !important;
+    }
+    html.${NS} .post-meta .post-forum-badge {
+      display: inline-flex !important;
+      align-items: center !important;
+      padding: 1px 7px !important;
+      border-radius: 5px !important;
+      background: var(--lsbm-bg) !important;
+      border: 1px solid var(--lsbm-line) !important;
+      color: var(--lsbm-secondary) !important;
+      font-size: 11px !important;
+      font-weight: 500 !important;
+      text-decoration: none !important;
+      transition: border-color 0.15s, color 0.15s, background 0.15s !important;
+    }
+    html.${NS} .post-meta .post-forum-badge:hover {
+      border-color: var(--lsbm-accent) !important;
+      background: var(--lsbm-accent-soft) !important;
+      color: var(--lsbm-accent) !important;
+    }
+    html.${NS} .post-meta a {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--lsbm-muted);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+    html.${NS} .post-meta a:hover {
+      color: var(--lsbm-accent);
+    }
+    html.${NS} .post-meta > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    html.${NS} .post-meta .meta-icon {
+      width: 13px !important;
+      height: 13px !important;
+      flex: 0 0 13px !important;
+      opacity: 0.65;
+    }
+    html.${NS} .post-meta .node-list-tags {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 4px !important;
+    }
+    html.${NS} .post-meta .node-list-tags svg {
+      width: 12px !important;
+      height: 12px !important;
+      opacity: 0.6;
+    }
+    html.${NS} .post-meta .node-list-tags a {
+      padding: 1px 6px !important;
+      border-radius: 4px !important;
+      background: var(--lsbm-bg) !important;
+      color: var(--lsbm-secondary) !important;
+      font-size: 11px !important;
+    }
+    html.${NS} .post-meta .node-list-tags a:hover {
+      background: var(--lsbm-accent-soft) !important;
+      color: var(--lsbm-accent) !important;
     }
     html.${NS} .post-meta .meta-author {
       display: inline-flex;
@@ -1391,6 +1696,30 @@
     }
     html.${NS} .post-tag {
       display: none !important;
+    }
+    /* Native Reply & View Stats Column */
+    html.${NS} .post-list-stats {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(46px, auto)) !important;
+      gap: 14px !important;
+      align-items: center !important;
+      color: var(--lsbm-muted) !important;
+      font-size: 11.5px !important;
+      text-align: center !important;
+      font-variant-numeric: tabular-nums !important;
+      white-space: nowrap !important;
+    }
+    html.${NS} .post-list-stats strong {
+      display: block !important;
+      color: var(--lsbm-accent) !important;
+      font-size: 13.5px !important;
+      font-weight: 700 !important;
+      line-height: 1.25 !important;
+    }
+    html.${NS} .red-packet-title-status {
+      border-radius: 4px !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
     }
 
     /* Post Row Right Metrics */
@@ -1502,8 +1831,18 @@
       border-radius: 50% !important;
       object-fit: cover !important;
     }
+    html.${NS} .user-header .user-header-info {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 12px !important;
+      width: 100% !important;
+      min-width: 0 !important;
+    }
+    html.${NS} .user-header .user-header-info > div:not(.user-avatar-big),
     html.${NS} .user-header .user-info-wrap,
-    html.${NS} .user-header > div:not(.avatar-wrap) {
+    html.${NS} .user-header > div:not(.avatar-wrap):not(.user-header-info) {
       flex: 1 1 auto !important;
       min-width: 0 !important;
       margin: 0 !important;
@@ -1513,6 +1852,10 @@
       flex-direction: column !important;
       justify-content: center !important;
       align-items: flex-start !important;
+      gap: 3px !important;
+    }
+    html.${NS} .user-header .gacha-sidebar-title {
+      margin: 2px 0 0 !important;
     }
     .${NS}__user-info-top {
       display: flex !important;
@@ -1636,9 +1979,122 @@
     .${NS}__user-cta:hover {
       background: var(--lsbm-accent-hover) !important;
     }
-    /* Hide all extra native actions, menus, duplicate post buttons on live site */
-    html.${NS} .sidebar .user-card > :not(.user-wrap):not(.user-header):not(.${NS}__profile-stats):not(.${NS}__user-cta),
-    html.${NS} .sidebar .user-card .user-wrap > :not(.user-header):not(.${NS}__profile-stats):not(.${NS}__user-cta),
+    /* Native 6-stat grid (.user-follow-panel-info) inside User Card */
+    html.${NS} .sidebar .user-card .user-follow-panel-info {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 8px 6px !important;
+      margin: 14px 0 0 !important;
+      padding: 10px 8px !important;
+      border: 1px solid var(--lsbm-line) !important;
+      border-radius: 10px !important;
+      background: var(--lsbm-bg) !important;
+      text-align: center !important;
+    }
+    html.${NS} .sidebar .user-card .user-follow-panel-info > a,
+    html.${NS} .sidebar .user-card .user-follow-panel-info > span,
+    html.${NS} .sidebar .user-card .user-follow-panel-info > div {
+      display: flex !important;
+      flex-direction: column-reverse !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 2px !important;
+      min-width: 0 !important;
+      padding: 4px 2px !important;
+      border-radius: 6px !important;
+      color: var(--lsbm-muted) !important;
+      font-size: 11px !important;
+      line-height: 1.25 !important;
+      text-decoration: none !important;
+      white-space: nowrap !important;
+      transition: background 0.15s, color 0.15s !important;
+    }
+    html.${NS} .sidebar .user-card .user-follow-panel-info > a:hover {
+      background: var(--lsbm-accent-soft) !important;
+      color: var(--lsbm-accent) !important;
+    }
+    html.${NS} .sidebar .user-card .user-follow-panel-info svg,
+    html.${NS} .sidebar .user-card .user-follow-panel-info > *::before {
+      display: none !important;
+    }
+    html.${NS} .sidebar .user-card .user-follow-panel-info b,
+    html.${NS} .sidebar .user-card .user-follow-panel-info strong {
+      display: block !important;
+      color: var(--lsbm-accent) !important;
+      font-size: 14px !important;
+      font-weight: 750 !important;
+      line-height: 1.2 !important;
+    }
+
+    /* Native User Quick Links (.user-links) inside User Card */
+    html.${NS} .sidebar .user-card .user-links {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 5px !important;
+      margin: 12px 0 0 !important;
+      padding: 0 !important;
+    }
+    html.${NS} .sidebar .user-card .user-links a {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 4px !important;
+      min-height: 30px !important;
+      padding: 4px 6px !important;
+      border-radius: 7px !important;
+      background: var(--lsbm-bg) !important;
+      color: var(--lsbm-secondary) !important;
+      font-size: 11.5px !important;
+      font-weight: 500 !important;
+      text-decoration: none !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      transition: background 0.15s, color 0.15s !important;
+    }
+    html.${NS} .sidebar .user-card .user-links a:hover {
+      background: var(--lsbm-accent-soft) !important;
+      color: var(--lsbm-accent) !important;
+    }
+    html.${NS} .sidebar .user-card .user-links a svg {
+      width: 13px !important;
+      height: 13px !important;
+      flex: 0 0 13px !important;
+      opacity: 0.7;
+    }
+    html.${NS} .sidebar .user-card .user-links.is-collapsed a:nth-child(n+7) {
+      display: none !important;
+    }
+    .${NS}__user-links-toggle {
+      width: 100% !important;
+      height: 26px !important;
+      margin-top: 6px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 4px !important;
+      border: 0 !important;
+      border-radius: 6px !important;
+      background: transparent !important;
+      color: var(--lsbm-muted) !important;
+      font-size: 11.5px !important;
+      cursor: pointer !important;
+      transition: background 0.15s, color 0.15s !important;
+    }
+    .${NS}__user-links-toggle:hover {
+      background: var(--lsbm-bg) !important;
+      color: var(--lsbm-accent) !important;
+    }
+    .${NS}__user-links-toggle[aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
+    .${NS}__user-links-toggle svg {
+      transition: transform 0.15s ease;
+    }
+
+    /* Hide duplicate post buttons and legacy blocks inside user-card, while keeping real stats & links */
+    html.${NS} .sidebar .user-card > :not(.user-wrap):not(.user-header):not(.user-follow-panel-info):not(.user-links):not(.${NS}__profile-stats):not(.${NS}__user-links-toggle):not(.${NS}__user-cta),
+    html.${NS} .sidebar .user-card .user-wrap > :not(.user-header):not(.user-follow-panel-info):not(.user-links):not(.${NS}__profile-stats):not(.${NS}__user-links-toggle):not(.${NS}__user-cta),
     html.${NS} .sidebar .user-card .user-actions,
     html.${NS} .sidebar .user-card .user-menu,
     html.${NS} .sidebar .user-card .user-nav,
@@ -1648,7 +2104,7 @@
     html.${NS} .sidebar .user-card .side-btn,
     html.${NS} .sidebar .user-card .side-post,
     html.${NS} .sidebar .user-card .btn:not(.${NS}__profile-stat),
-    html.${NS} .sidebar .user-card button:not(.${NS}__user-cta),
+    html.${NS} .sidebar .user-card button:not(.${NS}__user-cta):not(.${NS}__user-links-toggle),
     html.${NS} .sidebar .user-card a.create-topic,
     html.${NS} .sidebar .user-card a[href*="topic_edit"],
     html.${NS} .sidebar .user-card a[href*="topic/edit"],
@@ -1981,6 +2437,25 @@
       border-color: var(--lsbm-accent);
       color: var(--lsbm-accent);
     }
+    .${NS}__infinite-status {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border: 1px solid var(--lsbm-line);
+      border-radius: var(--lsbm-radius);
+      background: var(--lsbm-panel);
+      color: var(--lsbm-muted);
+      font-size: 12.5px;
+      text-align: center;
+      user-select: none;
+    }
+    .${NS}__infinite-status.is-clickable {
+      cursor: pointer;
+      color: var(--lsbm-accent);
+    }
+    .${NS}__infinite-status.is-clickable:hover {
+      background: var(--lsbm-accent-soft);
+      border-color: var(--lsbm-accent);
+    }
     .${NS}__topic-return {
       display: flex;
       justify-content: flex-start;
@@ -2104,8 +2579,8 @@
     html.${NS} .reply-item:hover {
       background: rgba(0, 0, 0, 0.01) !important;
     }
-    html.${NS}[data-themes-color-mode="dark"] .topic-post:hover,
-    html.${NS}[data-themes-color-mode="dark"] .comment-item:hover {
+    html.${NS}:is([data-themes-color-mode="dark"], [data-color-scheme-dark-mode-theme="dark"], [data-dark-mode-theme="dark"]) .topic-post:hover,
+    html.${NS}:is([data-themes-color-mode="dark"], [data-color-scheme-dark-mode-theme="dark"], [data-dark-mode-theme="dark"]) .comment-item:hover {
       background: rgba(255, 255, 255, 0.02) !important;
     }
 
@@ -2146,13 +2621,31 @@
     /* bbs1.org quote_threads: replies are reordered sibling <li>s, not nested containers. */
     html.${NS} .topic-post-list > .post-entry {
       min-height: 0 !important;
-      padding: 14px 18px !important;
+      padding: 16px 20px !important;
       grid-template-columns: 38px minmax(0, 1fr) !important;
-      grid-template-areas: "avatar body" "content content" !important;
+      grid-template-areas: "avatar body" "content content" "footer footer" !important;
       gap: 0 12px !important;
       align-items: start !important;
       content-visibility: auto;
       contain-intrinsic-block-size: auto 180px;
+    }
+    html.${NS} .topic-post-list > .post-entry.has-title {
+      grid-template-areas: "title title" "avatar body" "content content" "footer footer" !important;
+      row-gap: 6px !important;
+    }
+    html.${NS} .topic-post-list > .post-entry > .post-avatar {
+      grid-area: avatar !important;
+    }
+    html.${NS} .topic-post-list > .post-entry > .post-body {
+      grid-area: body !important;
+      min-width: 0 !important;
+      width: 100% !important;
+    }
+    html.${NS} .topic-post-list > .post-entry > .post-footer {
+      grid-area: footer !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      overflow: hidden !important;
     }
     html.${NS} .topic-post-list > .post-entry .post-avatar,
     html.${NS} .topic-post-list > .post-entry .post-avatar .avatar-img,
@@ -2165,26 +2658,43 @@
       display: flex !important;
       align-items: center !important;
       min-height: 20px !important;
-      gap: 5px !important;
-      padding-right: 92px !important;
+      gap: 6px !important;
+      padding-right: 0 !important;
       flex-wrap: wrap !important;
+    }
+    html.${NS} .topic-post-list > .post-entry .post-head .post-info {
+      display: flex !important;
+      align-items: center !important;
+      flex-wrap: wrap !important;
+      gap: 4px 6px !important;
+      min-width: 0 !important;
+    }
+    html.${NS} .topic-post-list > .post-entry .post-head .post-author {
+      overflow: visible !important;
+      text-overflow: clip !important;
+      white-space: normal !important;
+      font-size: 14px !important;
+      font-weight: 700 !important;
     }
     html.${NS} .topic-post-list > .post-entry .post-meta {
       display: flex !important;
       align-items: center !important;
-      gap: 5px !important;
-      margin-top: 3px !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+      margin-top: 4px !important;
       color: var(--lsbm-muted) !important;
-      font-size: 11.5px !important;
+      font-size: 12px !important;
     }
     html.${NS} .topic-post-list > .post-entry .post-content {
       grid-area: content !important;
-      margin-top: 8px !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      margin-top: 12px !important;
       padding-top: 0 !important;
       border: 0 !important;
       color: var(--lsbm-text) !important;
-      font-size: 14px !important;
-      line-height: 1.65 !important;
+      font-size: 14.5px !important;
+      line-height: 1.7 !important;
       overflow-wrap: anywhere;
     }
     html.${NS} .topic-post-list > .post-entry .post-content > :first-child {
@@ -2200,7 +2710,7 @@
       margin: 0 14px 0 34px !important;
       padding: 10px 12px 11px 14px !important;
       grid-template-columns: 28px minmax(0, 1fr) !important;
-      grid-template-areas: "avatar body" "content content" !important;
+      grid-template-areas: "avatar body" "content content" "footer footer" !important;
       gap: 0 9px !important;
       border: 0 !important;
       border-left: 2px solid var(--lsbm-line) !important;
@@ -2600,7 +3110,8 @@
       .${NS}__nav-label, .${NS}__vip-card, .${NS}__signature-card {
         display: none;
       }
-      .${NS}__left-forums {
+      .${NS}__left-forums,
+      .${NS}__left-card {
         display: none !important;
       }
       html.${NS} .top .brand {
@@ -2707,6 +3218,7 @@
   function buildLeft() {
     const links = {
       home: routeHref('home'),
+      following: routeHref('following'),
       featured: routeHref('featured'),
       technology: routeHref('technology'),
       resources: routeHref('resources'),
@@ -2722,6 +3234,7 @@
         <nav class="${NS}__nav">
           ${navItem(links.home, 'home', '首页', isActive('/'))}
           <button type="button" data-lsb-new>${getSvg('plus-circle')}<span class="${NS}__nav-label">新帖</span></button>
+          ${navItem(links.following, 'heart', '我的关注', /[?&]sort=following(?:&|$)/.test(location.search))}
           ${navItem(links.featured, 'star', '精选', isActive('/topic_featured'))}
           <div class="${NS}__separator"></div>
           ${navItem(links.technology, 'code', '技术交流', isActive('/forum/4'))}
@@ -2829,36 +3342,56 @@
     if (signatureIcon && signatureIcon.src !== sourceIcon) signatureIcon.src = sourceIcon;
     const mine = bar.querySelector('.nav-mine');
     const actionHost = mine?.closest('.bar-right') || bar;
-    const leaderboardHref = routeHref('leaderboard');
-    const inviteHref = routeHref('invite');
-    const myPiesHref = routeHref('myPies');
-    const titleCenterHref = routeHref('titleCenter');
-    const taotieHref = routeHref('taotie');
-    const verificationHref = routeHref('verification');
-    bar.querySelector('.forum-enhancements-top-menu')?.classList.add(`${NS}__native-top-menu`);
-    
-    // Top right actions
+    const nativeTopMenu = bar.querySelector('.forum-enhancements-top-menu');
+    nativeTopMenu?.classList.add(`${NS}__native-top-menu`);
+
+    // Top right actions: sync all native top menu links dynamically so new site entries never go missing.
     let actions = bar.querySelector(`.${NS}__top-actions`);
     if (!actions) {
       actions = document.createElement('nav');
       actions.className = `${NS}__top-actions`;
       actions.setAttribute('aria-label', '快捷入口');
-      // The source header has used both direct and nested user-menu markup.
-      // insertBefore only accepts a direct child as its reference node.
     }
-    // The source enhancement menu can arrive after the first pass. Rebuild the
-    // text links on every pass so login-only entries do not remain intermittently
-    // missing after the route cache is invalidated.
-    actions.querySelector('[data-lsb-notifications]')?.remove();
-    actions.innerHTML = `
-      <a href="${escapeAttr(leaderboardHref)}">用户榜单</a>
-      <a href="https://lz.sb/">LZ.SB</a>
-      ${titleCenterHref ? `<a href="${escapeAttr(titleCenterHref)}">称号中心</a>` : ''}
-      ${taotieHref ? `<a href="${escapeAttr(taotieHref)}">淘贴中心</a>` : ''}
-      ${verificationHref ? `<a href="${escapeAttr(verificationHref)}">认证中心</a>` : ''}
-      ${inviteHref ? `<a href="${escapeAttr(inviteHref)}">邀请中心</a>` : ''}
-      ${myPiesHref ? `<a href="${escapeAttr(myPiesHref)}">我的烧饼</a>` : ''}
-    `;
+    const topItems = [];
+    const seenLabels = new Set();
+    const pushTopItem = (label, href, target = '', rel = '') => {
+      const cleanLabel = String(label || '').replace(/\s+/g, ' ').trim();
+      const key = normalizeLinkLabel(cleanLabel);
+      if (!key || !isUsableHref(href) || seenLabels.has(key)) return;
+      seenLabels.add(key);
+      topItems.push({ label: cleanLabel, href, target, rel });
+    };
+    if (nativeTopMenu) {
+      [...nativeTopMenu.querySelectorAll('a[href]')].forEach((link) => {
+        pushTopItem(
+          link.textContent,
+          link.getAttribute('href'),
+          link.getAttribute('target') || '',
+          link.getAttribute('rel') || ''
+        );
+      });
+    }
+    pushTopItem('用户榜单', routeHref('leaderboard'));
+    pushTopItem('邀请中心', routeHref('invite'));
+    pushTopItem('称号中心', routeHref('titleCenter'));
+    pushTopItem('节点中心', routeHref('nodeCenter'));
+    pushTopItem('应用接入', routeHref('oauthApps'));
+    pushTopItem('烧饼商店', routeHref('shop'), '_blank', 'noopener noreferrer');
+    pushTopItem('淘贴中心', routeHref('taotie'));
+    pushTopItem('认证中心', routeHref('verification'));
+    pushTopItem('我的烧饼', routeHref('myPies'));
+    pushTopItem('LZ.SB', 'https://lz.sb/', '_blank', 'noopener noreferrer');
+
+    const topSignature = topItems.map((item) => `${item.label}|${item.href}|${item.target}`).join('\u001f');
+    if (actions.dataset.lsbTopSignature !== topSignature) {
+      actions.querySelector('[data-lsb-notifications]')?.remove();
+      actions.innerHTML = topItems.map((item) => {
+        const targetAttr = item.target ? ` target="${escapeAttr(item.target)}"` : '';
+        const relAttr = item.rel ? ` rel="${escapeAttr(item.rel)}"` : '';
+        return `<a href="${escapeAttr(item.href)}"${targetAttr}${relAttr}>${escapeAttr(item.label)}</a>`;
+      }).join('');
+      actions.dataset.lsbTopSignature = topSignature;
+    }
     const actionReference = directChildFor(actionHost, mine);
     actionHost.insertBefore(actions, actionReference === actions ? null : actionReference);
     syncHeaderNotification(actions);
@@ -2871,8 +3404,6 @@
         mine.before(wrap);
         wrap.append(mine);
 
-        // The compact native header can contain a generic placeholder avatar.
-        // Prefer the profile card, which carries the user's actual avatar.
         const existingImg = document.querySelector('.user-card img.avatar-img, .user-header img.avatar-img, .user-card img, .user-header img') || mine.querySelector('img');
         const realAvatarSrc = existingImg?.src || 'https://api.dicebear.com/9.x/bottts-neutral/svg?seed=token';
 
@@ -2881,56 +3412,79 @@
           avatar = document.createElement('img');
           avatar.className = `${NS}__header-avatar`;
           avatar.src = realAvatarSrc;
-          avatar.alt = 'token';
+          avatar.alt = '用户头像';
           mine.innerHTML = '';
           mine.append(avatar);
         }
 
-        const dropdownLinks = {
-          topics: routeHref('topics'),
-          replies: routeHref('replies'),
-          favorites: routeHref('favorites'),
-          points: routeHref('points'),
-          notifications: routeHref('notifications'),
-          invite: routeHref('invite'),
-          leaderboard: routeHref('leaderboard'),
-          profile: routeHref('profile'),
-          logout: routeHref('logout')
-        };
-        const dropdownLink = (href, icon, label, extra = '') => href
-          ? `<a href="${escapeAttr(href)}" class="${NS}__ud-item ${extra}">${getSvg(icon)}<span>${label}</span></a>`
-          : '';
         const dropdown = document.createElement('div');
         dropdown.className = `${NS}__user-dropdown`;
-        dropdown.innerHTML = `
-          <div class="${NS}__ud-header">
-            <div class="${NS}__ud-user-top">
-              <span class="${NS}__ud-name">token</span>
-              <span class="${NS}__ud-badge">吃瓜群众</span>
-              <span class="${NS}__ud-level">N</span>
-            </div>
-          </div>
-          <div class="${NS}__ud-divider"></div>
-          <div class="${NS}__ud-group">
-            ${dropdownLink(dropdownLinks.topics, 'document', '我的主题')}
-            ${dropdownLink(dropdownLinks.replies, 'chat', '我的回帖')}
-            ${dropdownLink(dropdownLinks.favorites, 'bookmark', '我的收藏')}
-            ${dropdownLink(dropdownLinks.points, 'coin', '我的积分')}
-          </div>
-          <div class="${NS}__ud-divider"></div>
-          <div class="${NS}__ud-group">
-            ${dropdownLink(dropdownLinks.notifications, 'bell', '我的通知')}
-            ${dropdownLink(dropdownLinks.invite, 'gift', '邀请中心')}
-            ${dropdownLink(dropdownLinks.leaderboard, 'chart', '用户榜单')}
-            <button type="button" class="${NS}__ud-item" data-lsb-action="toggle-theme">${getSvg('moon')}<span>主题切换</span></button>
-          </div>
-          <div class="${NS}__ud-divider"></div>
-          <div class="${NS}__ud-group">
-            ${dropdownLink(dropdownLinks.profile, 'gear', '个人设置')}
-            ${dropdownLink(dropdownLinks.logout, 'logout', '退出登录', `${NS}__ud-item--danger`)}
-          </div>
-        `;
         wrap.append(dropdown);
+      }
+
+      // Keep dropdown header & links synced with real user card data
+      const dropdown = wrap.querySelector(`.${NS}__user-dropdown`);
+      if (dropdown) {
+        const realName = document.querySelector('.sidebar .user-card .user-name')?.textContent?.replace(/\s+/g, ' ').trim() || '我的账号';
+        const realBadge = document.querySelector('.sidebar .user-card .gacha-title-badge')?.cloneNode(true);
+        const nativeUserLinks = [...document.querySelectorAll('.sidebar .user-card .user-links a[href]')]
+          .map((a) => ({ label: a.textContent.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href') || '' }))
+          .filter((item) => item.label && isUsableHref(item.href));
+        const ddSig = `${realName}|${realBadge?.textContent?.trim() || ''}|${nativeUserLinks.map((i) => `${i.label}:${i.href}`).join(',')}`;
+        if (dropdown.dataset.lsbDdSig !== ddSig) {
+          const dropdownLinks = {
+            topics: routeHref('topics'),
+            replies: routeHref('replies'),
+            favorites: routeHref('favorites'),
+            points: routeHref('points'),
+            notifications: routeHref('notifications'),
+            invite: routeHref('invite'),
+            leaderboard: routeHref('leaderboard'),
+            profile: routeHref('profile'),
+            logout: routeHref('logout')
+          };
+          const dropdownLink = (href, icon, label, extra = '') => href
+            ? `<a href="${escapeAttr(href)}" class="${NS}__ud-item ${extra}">${getSvg(icon)}<span>${escapeAttr(label)}</span></a>`
+            : '';
+          const coreLabels = new Set(['我的主题', '我的回帖', '我的回复', '我的收藏', '我的积分', '我的通知', '邀请中心', '用户榜单', '个人设置', '退出登录']);
+          const extraLinks = nativeUserLinks.filter((item) => !coreLabels.has(normalizeLinkLabel(item.label)));
+          dropdown.innerHTML = `
+            <div class="${NS}__ud-header">
+              <div class="${NS}__ud-user-top">
+                <span class="${NS}__ud-name">${escapeAttr(realName)}</span>
+              </div>
+            </div>
+            <div class="${NS}__ud-divider"></div>
+            <div class="${NS}__ud-group">
+              ${dropdownLink(dropdownLinks.topics, 'document', '我的主题')}
+              ${dropdownLink(dropdownLinks.replies, 'chat', '我的回帖')}
+              ${dropdownLink(dropdownLinks.favorites, 'bookmark', '我的收藏')}
+              ${dropdownLink(dropdownLinks.points, 'coin', '我的积分')}
+            </div>
+            ${extraLinks.length ? `
+              <div class="${NS}__ud-divider"></div>
+              <div class="${NS}__ud-group">
+                ${extraLinks.map((item) => dropdownLink(item.href, 'award', item.label)).join('')}
+              </div>
+            ` : ''}
+            <div class="${NS}__ud-divider"></div>
+            <div class="${NS}__ud-group">
+              ${dropdownLink(dropdownLinks.notifications, 'bell', '我的通知')}
+              ${dropdownLink(dropdownLinks.invite, 'gift', '邀请中心')}
+              ${dropdownLink(dropdownLinks.leaderboard, 'chart', '用户榜单')}
+              <button type="button" class="${NS}__ud-item" data-lsb-action="toggle-theme">${getSvg('moon')}<span>主题切换</span></button>
+            </div>
+            <div class="${NS}__ud-divider"></div>
+            <div class="${NS}__ud-group">
+              ${dropdownLink(dropdownLinks.profile, 'gear', '个人设置')}
+              ${dropdownLink(dropdownLinks.logout, 'logout', '退出登录', `${NS}__ud-item--danger`)}
+            </div>
+          `;
+          if (realBadge) {
+            dropdown.querySelector(`.${NS}__ud-user-top`)?.append(realBadge);
+          }
+          dropdown.dataset.lsbDdSig = ddSig;
+        }
       }
 
       // Keep the header avatar aligned with the profile card after partial page
@@ -3031,89 +3585,92 @@
     const card = document.querySelector('.sidebar .user-card .user-wrap') || document.querySelector('.sidebar .user-card');
     if (!card) return;
     const loggedOut = Boolean(card.querySelector('.side-auth a[href="/login"], .side-auth a[href*="login"]'));
+    const nativeStats = card.querySelector('.user-follow-panel-info');
+    const nativeLinks = card.querySelector('.user-links');
 
-    // Reconstruct user header
-    let userHeader = card.querySelector('.user-header');
-    if (userHeader && !userHeader.querySelector(`.${NS}__user-info-top`)) {
+    // Preserve native .user-header (real avatar, username, gacha title badge, role, UID)
+    // Only synthesize a minimal header if the native header is completely empty/missing info.
+    const userHeader = card.querySelector('.user-header');
+    if (userHeader && !userHeader.querySelector('.user-name, .user-header-info, .gacha-title-badge, .user-info-wrap')) {
       const avatarImg = userHeader.querySelector('img.avatar-img') || userHeader.querySelector('img') || document.querySelector('.top .nav-mine img');
-      const nativeRankText = userHeader.querySelector('.user-rank')?.textContent || '';
-      const nativePoints = nativeRankText.match(/积分\s*[:：]?\s*(-?\d+(?:[.,]\d+)*(?:[万kK])?)/)?.[1] || '';
-      if (nativePoints) card.dataset.lsbUserPoints = nativePoints;
-
-      // Extract username safely from candidate elements
-      let userName = '';
-      const nameCandidates = userHeader.querySelectorAll('.user-name, .username, a[href*="/user/"], .nickname, .name, strong, b, span');
-      for (const el of nameCandidates) {
-        const text = el.textContent.replace(/\s+/g, ' ').trim();
-        if (text && !/^[\d\s|:,./]+$/.test(text) && !text.includes('积分') && !text.includes('经验') && !text.includes('吃瓜群众')) {
-          userName = text;
-          break;
-        }
-      }
-      if (!userName) {
-        const navMine = document.querySelector('.top .nav-mine');
-        const navMineText = navMine?.getAttribute('title') || navMine?.getAttribute('aria-label') || navMine?.textContent?.replace(/\s+/g, ' ').trim();
-        if (navMineText && !navMineText.includes('菜单') && !navMineText.includes('通知')) {
-          userName = navMineText;
-        }
-      }
-      if (!userName) userName = 'token';
-
+      const userName = document.querySelector('.top .nav-mine')?.getAttribute('title') || '用户';
       const realAvatarSrc = avatarImg?.src || 'https://api.dicebear.com/9.x/bottts-neutral/svg?seed=token';
-      
       userHeader.innerHTML = `
-        <img class="avatar-img" src="${realAvatarSrc}" alt="${escapeAttr(userName)}">
+        <img class="avatar-img" src="${escapeAttr(realAvatarSrc)}" alt="${escapeAttr(userName)}">
         <div class="user-info-wrap">
           <div class="${NS}__user-info-top">
             <span class="user-name">${escapeAttr(userName)}</span>
-            <span class="${NS}__user-tag">吃瓜群众</span>
-            <span class="${NS}__user-level-badge">N</span>
           </div>
-          ${card.dataset.lsbUserPoints ? `<div class="${NS}__user-points" title="当前总积分">${getSvg('coin')}<span>总积分</span><strong>${escapeAttr(card.dataset.lsbUserPoints)}</strong></div>` : ''}
         </div>
       `;
     }
 
     if (!loggedOut) {
-      const notification = nativeNotificationInfo();
-      const definitions = [
-        { key: 'topics', label: '我的主题', labels: ['我的主题', '主题'] },
-        {
-          key: 'replies',
-          label: '我的回复',
-          labels: [],
-          href: routeHref('replies'),
-          count: notification.count || '0'
-        },
-        { key: 'favorites', label: '我的收藏', labels: ['我的收藏', '收藏'] }
-      ];
-      let stats = card.querySelector(`.${NS}__profile-stats`);
-      if (!stats) {
-        stats = document.createElement('div');
-        stats.className = `${NS}__profile-stats`;
-        card.querySelector('.user-header')?.insertAdjacentElement('afterend', stats);
-      }
-      definitions.forEach(({ key, label, labels, href: definedHref, count: definedCount }) => {
-        const native = labels.length ? nativeProfileStat(labels) : { href: '', count: '' };
-        const href = definedHref || native.href || routeHref(key);
-        let item = stats.querySelector(`[data-lsb-profile-stat="${key}"]`);
-        if (!item) {
-          item = document.createElement('a');
-          item.className = `${NS}__profile-stat`;
-          item.dataset.lsbProfileStat = key;
-          item.innerHTML = '<strong></strong><span></span>';
-          stats.append(item);
+      if (nativeStats) {
+        // Native 6-item stats grid (积分、烧饼、粉丝、关注、主题、回复) is present; remove fallback 3-item box.
+        card.querySelector(`.${NS}__profile-stats`)?.remove();
+      } else {
+        const notification = nativeNotificationInfo();
+        const definitions = [
+          { key: 'topics', label: '我的主题', labels: ['我的主题', '主题'] },
+          {
+            key: 'replies',
+            label: '我的回复',
+            labels: [],
+            href: routeHref('replies'),
+            count: notification.count || '0'
+          },
+          { key: 'favorites', label: '我的收藏', labels: ['我的收藏', '收藏'] }
+        ];
+        let stats = card.querySelector(`.${NS}__profile-stats`);
+        if (!stats) {
+          stats = document.createElement('div');
+          stats.className = `${NS}__profile-stats`;
+          card.querySelector('.user-header')?.insertAdjacentElement('afterend', stats);
         }
-        if (isUsableHref(href)) item.setAttribute('href', href);
-        else item.removeAttribute('href');
-        const actualCount = definedCount ?? native.count;
-        const value = actualCount || '—';
-        const countElement = item.querySelector('strong');
-        if (countElement.textContent !== value) countElement.textContent = value;
-        item.querySelector('span').textContent = label;
-        item.title = actualCount ? `${label}：${actualCount}` : `${label}：原站未提供数量`;
-      });
-      fetchProfileCounts(stats);
+        definitions.forEach(({ key, label, labels, href: definedHref, count: definedCount }) => {
+          const native = labels.length ? nativeProfileStat(labels) : { href: '', count: '' };
+          const href = definedHref || native.href || routeHref(key);
+          let item = stats.querySelector(`[data-lsb-profile-stat="${key}"]`);
+          if (!item) {
+            item = document.createElement('a');
+            item.className = `${NS}__profile-stat`;
+            item.dataset.lsbProfileStat = key;
+            item.innerHTML = '<strong></strong><span></span>';
+            stats.append(item);
+          }
+          if (isUsableHref(href)) item.setAttribute('href', href);
+          else item.removeAttribute('href');
+          const actualCount = definedCount ?? native.count;
+          const value = actualCount || '—';
+          const countElement = item.querySelector('strong');
+          if (countElement.textContent !== value) countElement.textContent = value;
+          item.querySelector('span').textContent = label;
+          item.title = actualCount ? `${label}：${actualCount}` : `${label}：原站未提供数量`;
+        });
+        fetchProfileCounts(stats);
+      }
+
+      if (nativeLinks) {
+        const linkCount = nativeLinks.querySelectorAll('a[href]').length;
+        const expanded = Boolean(getValue('userLinksExpanded', false));
+        if (linkCount > 6) {
+          nativeLinks.classList.toggle('is-collapsed', !expanded);
+          let toggleBtn = card.querySelector(`.${NS}__user-links-toggle`);
+          if (!toggleBtn) {
+            toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = `${NS}__user-links-toggle`;
+            toggleBtn.dataset.lsbUserLinksToggle = '';
+            nativeLinks.insertAdjacentElement('afterend', toggleBtn);
+          }
+          toggleBtn.setAttribute('aria-expanded', String(expanded));
+          toggleBtn.innerHTML = `<span>${expanded ? '收起常用功能' : `展开全部功能 (${linkCount})`}</span>${getSvg('chevron-down')}`;
+        } else {
+          nativeLinks.classList.remove('is-collapsed');
+          card.querySelector(`.${NS}__user-links-toggle`)?.remove();
+        }
+      }
     }
 
     if (!card.querySelector(`.${NS}__user-cta`)) {
@@ -3125,10 +3682,15 @@
       card.append(button);
     }
 
-    // Hide any duplicate native buttons inside or outside user-wrap
+    // Hide duplicate native post buttons while preserving .user-links and .user-follow-panel-info
     const rootUserCard = card.closest('.user-card') || card;
-    rootUserCard.querySelectorAll('a[href*="topic"], button, .side-publish, .side-btn, .btn-publish, .create-topic, .side-post').forEach((el) => {
-      if (!el.classList.contains(`${NS}__user-cta`) && !el.classList.contains(`${NS}__profile-stat`)) {
+    rootUserCard.querySelectorAll('a[href*="topic_edit"], a[href*="topic_create"], a[href*="topic/create"], a[href*="topic/add"], button, .side-publish, .side-btn, .btn-publish, .create-topic, .side-post').forEach((el) => {
+      if (
+        !el.classList.contains(`${NS}__user-cta`)
+        && !el.classList.contains(`${NS}__profile-stat`)
+        && !el.classList.contains(`${NS}__user-links-toggle`)
+        && !el.closest('.user-links, .user-follow-panel-info')
+      ) {
         el.style.display = 'none';
       }
     });
@@ -3330,15 +3892,25 @@
 
   function enhanceLeftForums() {
     const panel = document.querySelector(`.${NS}__left-panel`);
-    const sourceCard = document.querySelector(`.sidebar .forum-enhancements-sidebar-card`);
-    const sourceList = sourceCard?.querySelector('.forum-enhancements-sidebar-list');
-    if (!panel || !sourceCard || !sourceList) return;
+    if (!panel) return;
+    const leftFixedNav = document.querySelector('.forum-enhancements-left-navigation ul');
+    const sourceCard = document.querySelector('.sidebar .forum-enhancements-sidebar-card');
+    const sidebarList = sourceCard?.querySelector('.forum-enhancements-sidebar-list');
+    if (sourceCard) sourceCard.classList.add(`${NS}__forum-source`);
 
-    sourceCard.classList.add(`${NS}__forum-source`);
-    const duplicateLabels = new Set(['技术交流', '资源分享', '求助问答', '社区公告']);
-    const forumLabel = (link) => normalizeLinkLabel(link.textContent).replace(/[\d,.]+$/, '');
+    const sourceList = leftFixedNav || sidebarList;
+    if (!sourceList) return;
+
+    const duplicateLabels = new Set(['社区首页', '全部主题', '我的关注', '技术交流', '资源分享', '求助问答', '社区公告']);
+    const forumLabel = (link) => {
+      const nameNode = link.querySelector('.forum-enhancements-left-name, .forum-enhancements-sidebar-name, .forum-name');
+      return normalizeLinkLabel(nameNode ? nameNode.textContent : link.textContent).replace(/[\d,.]+$/, '');
+    };
     const sourceLinks = [...sourceList.querySelectorAll('a[href]')]
-      .filter((link) => !duplicateLabels.has(forumLabel(link)));
+      .filter((link) => {
+        const label = forumLabel(link);
+        return label && !duplicateLabels.has(label);
+      });
     const signature = sourceLinks
       .map((link) => `${link.getAttribute('href') || ''}|${link.textContent.replace(/\s+/g, ' ').trim()}`)
       .join('\u001f');
@@ -3354,14 +3926,75 @@
     }
     if (section.dataset.sourceSignature === signature) return;
 
-    const clone = sourceList.cloneNode(true);
-    clone.removeAttribute('id');
-    clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
-    clone.querySelectorAll('a[href]').forEach((link) => {
-      if (duplicateLabels.has(forumLabel(link))) (link.closest('li') || link).remove();
+    const ul = document.createElement('ul');
+    ul.className = 'forum-enhancements-sidebar-list';
+    sourceLinks.forEach((link) => {
+      const li = document.createElement('li');
+      const colorStyle = link.style?.getPropertyValue('--forum-enhancements-color');
+      if (colorStyle) li.style.setProperty('--forum-enhancements-color', colorStyle);
+      const nameText = link.querySelector('.forum-enhancements-left-name, .forum-enhancements-sidebar-name, .forum-name')?.textContent?.trim()
+        || link.textContent.replace(/[\d,.]+$/, '').trim();
+      const countText = link.querySelector('.forum-enhancements-left-count, .forum-enhancements-sidebar-count, .forum-count')?.textContent?.trim() || '';
+      const a = document.createElement('a');
+      a.href = link.getAttribute('href') || '#';
+      a.innerHTML = `<span class="forum-enhancements-sidebar-name">${escapeAttr(nameText)}</span>${countText ? `<span class="forum-enhancements-sidebar-count">${escapeAttr(countText)}</span>` : ''}`;
+      li.append(a);
+      ul.append(li);
     });
-    section.querySelector(`.${NS}__left-forums-content`)?.replaceChildren(clone);
+    section.querySelector(`.${NS}__left-forums-content`)?.replaceChildren(ul);
     section.dataset.sourceSignature = signature;
+  }
+
+  function enhanceLeftWidgets() {
+    const left = document.querySelector(`.${NS}__left`);
+    if (!left) return;
+
+    // 1. 站务公告 (.forum-enhancements-left-announcements)
+    const srcAnn = document.querySelector('.forum-enhancements-left-fixed .forum-enhancements-left-announcements');
+    if (srcAnn) {
+      const links = [...srcAnn.querySelectorAll('a[href]')];
+      const annSig = links.map((a) => `${a.getAttribute('href')}|${a.textContent.trim()}`).join('\u001f');
+      let annCard = left.querySelector(`.${NS}__left-announcements`);
+      if (links.length) {
+        if (!annCard) {
+          annCard = document.createElement('section');
+          annCard.className = `${NS}__left-card ${NS}__left-announcements`;
+          left.append(annCard);
+        }
+        if (annCard.dataset.sourceSignature !== annSig) {
+          const title = srcAnn.querySelector('.quick-title')?.textContent?.trim() || '站务公告';
+          annCard.innerHTML = `
+            <div class="${NS}__left-card-title">${escapeAttr(title)}</div>
+            <ul>${links.map((a) => `<li><a href="${escapeAttr(a.getAttribute('href'))}"${a.target ? ` target="${escapeAttr(a.target)}"` : ''}><span>${escapeAttr(a.textContent.trim())}</span></a></li>`).join('')}</ul>
+          `;
+          annCard.dataset.sourceSignature = annSig;
+        }
+      }
+    }
+
+    // 2. 最近24小时之星 (.daily_star_card: 发帖之星 / 水帖之星 / 财富之星)
+    const srcStar = document.querySelector('.forum-enhancements-left-fixed .daily_star_card');
+    if (srcStar) {
+      const items = [...srcStar.querySelectorAll('.daily_star_item')];
+      const starSig = items.map((item) => item.textContent.replace(/\s+/g, ' ').trim()).join('\u001f');
+      let starCard = left.querySelector(`.${NS}__left-stars`);
+      if (items.length) {
+        if (!starCard) {
+          starCard = document.createElement('section');
+          starCard.className = `${NS}__left-card ${NS}__left-stars`;
+          starCard.setAttribute('aria-label', '最近24小时之星');
+          left.append(starCard);
+        }
+        if (starCard.dataset.sourceSignature !== starSig) {
+          const wrap = srcStar.querySelector('.quick-wrap')?.cloneNode(true);
+          if (wrap) {
+            wrap.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+            starCard.replaceChildren(wrap);
+            starCard.dataset.sourceSignature = starSig;
+          }
+        }
+      }
+    }
   }
 
   function enhanceToolbar() {
@@ -3436,9 +4069,13 @@
     // Detail replies share .post-list/.post-item with the home feed. Keep metrics off reply floors.
     document.querySelectorAll(`.topic-post-list .${NS}__row-metrics`).forEach((metrics) => metrics.remove());
     document.querySelectorAll('.forum-main .post-list:not(.topic-post-list) > .post-item').forEach((row, index) => {
-      // Reformat meta line
+      const hasNativeStats = Boolean(row.querySelector('.post-list-stats'));
+
+      // Modern live site .post-meta already contains clickable forum badge, author link,
+      // last reply link + timestamp, and node tags. Only reformat legacy/preview markup.
       const meta = row.querySelector('.post-meta');
-      if (meta && !meta.querySelector('.meta-author')) {
+      const isModernMeta = Boolean(meta?.querySelector('.post-forum-badge, a[href*="/user/"], .node-list-tags'));
+      if (meta && !isModernMeta && !meta.querySelector('.meta-author')) {
         const elements = [...meta.children];
         const authorText = elements[0]?.textContent?.trim() || '用户';
         const timeText = elements[elements.length - 1]?.textContent?.trim() || '刚刚';
@@ -3469,8 +4106,10 @@
         }
       }
 
-      // Only show the native reply count. The site does not provide views or likes here.
-      if (!row.querySelector(`.${NS}__row-metrics`)) {
+      // If the site provides native .post-list-stats (replies + views), remove any duplicate custom metrics.
+      if (hasNativeStats) {
+        row.querySelector(`.${NS}__row-metrics`)?.remove();
+      } else if (!row.querySelector(`.${NS}__row-metrics`)) {
         const replyCount = row.dataset.lsbReplyCount || '';
         if (replyCount) {
           const metrics = document.createElement('div');
@@ -3510,6 +4149,7 @@
     const savedTheme = getValue('themeMode', '');
     if (savedTheme) {
       document.documentElement.setAttribute('data-themes-color-mode', savedTheme);
+      document.documentElement.setAttribute('data-color-scheme-dark-mode-theme', savedTheme);
     }
   }
 
@@ -3563,6 +4203,8 @@
     disabled = true;
     finishBoot();
     observer?.disconnect();
+    middleInfiniteObserver?.disconnect();
+    middleInfiniteObserver = null;
     document.documentElement.classList.remove(NS, BOOTING_CLASS, `${NS}--compact`, `${NS}--no-right`);
     document.querySelector(`.${NS}__left`)?.remove();
     document.querySelector(`.${NS}__settings`)?.remove();
@@ -3820,6 +4462,129 @@
     return topicSurface && document.querySelector('.forum-main') ? url : null;
   }
 
+  function findNextPageHref(root, baseUrl = location.href) {
+    if (!root) return '';
+    const pagination = root.querySelector('.pagination-bar');
+    if (!pagination) return '';
+    const nextLink = [...pagination.querySelectorAll('a[href]')].find((link) => {
+      const text = normalizeLinkLabel(link.textContent);
+      return link.getAttribute('rel') === 'next' || text === '下一页' || text === '下页' || text === '>';
+    });
+    const rawHref = nextLink?.getAttribute('href') || '';
+    if (!isUsableHref(rawHref)) return '';
+    try {
+      return new URL(rawHref, baseUrl).href;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setupMiddleInfiniteScroll(main) {
+    middleInfiniteObserver?.disconnect();
+    middleInfiniteObserver = null;
+    if (!main || window.__sbInfiniteScrollConfig?.enabled === false) return;
+
+    const list = main.querySelector('.main-panel > ul.post-list:not(.topic-post-list)');
+    const pagination = main.querySelector('.pagination-bar');
+    if (!list || !pagination) return;
+
+    // If native sb_infinite_scroll already initialized this DOM instance, leave it in control.
+    const nativeManaged = !list.dataset.lsbInfiniteScroll && (
+      pagination.style.display === 'none'
+      || Boolean(main.querySelector('.sb-infinite-scroll-loader, .infinite-scroll-loader, [data-sb-infinite-scroll]'))
+    );
+    if (nativeManaged) return;
+
+    const initialNextHref = list.dataset.lsbNextHref || findNextPageHref(main, location.href);
+    if (!initialNextHref && !list.dataset.lsbInfiniteDone) return;
+
+    list.dataset.lsbInfiniteScroll = '1';
+    pagination.style.display = 'none';
+
+    let statusEl = main.querySelector(`.${NS}__infinite-status`);
+    if (!statusEl) {
+      statusEl = document.createElement('div');
+      statusEl.className = `${NS}__infinite-status`;
+      pagination.insertAdjacentElement('afterend', statusEl);
+    }
+
+    if (list.dataset.lsbInfiniteDone === '1' || !initialNextHref) {
+      statusEl.classList.remove('is-clickable');
+      statusEl.textContent = '已加载全部内容';
+      return;
+    }
+
+    const seenKeys = new Set(
+      [...list.querySelectorAll(':scope > li.post-item .post-title[href]')]
+        .map((a) => middleCacheKey(a.href))
+        .filter(Boolean)
+    );
+    let nextHref = initialNextHref;
+    let loading = false;
+
+    const setStatus = (text, clickable = false) => {
+      statusEl.textContent = text;
+      statusEl.classList.toggle('is-clickable', clickable);
+    };
+
+    const loadNextPage = async () => {
+      if (loading || !nextHref || !document.contains(list)) return;
+      loading = true;
+      setStatus('正在加载更多内容...');
+      const requestHref = nextHref;
+      try {
+        const response = await fetch(requestHref, { credentials: 'same-origin' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
+        if (!document.contains(list)) return;
+        const fetchedList = parsed.querySelector('.main-panel > ul.post-list:not(.topic-post-list)');
+        const items = fetchedList ? [...fetchedList.querySelectorAll(':scope > li.post-item')] : [];
+        const fragment = document.createDocumentFragment();
+        items.forEach((item) => {
+          absolutizeElementUrls(item, response.url || requestHref);
+          const titleHref = item.querySelector('.post-title[href]')?.href || '';
+          const key = titleHref ? middleCacheKey(titleHref) : '';
+          if (key && seenKeys.has(key)) return;
+          if (key) seenKeys.add(key);
+          fragment.append(item);
+        });
+        list.append(fragment);
+        enhanceTopicRows();
+
+        const upcomingHref = findNextPageHref(parsed, response.url || requestHref);
+        if (upcomingHref && upcomingHref !== requestHref) {
+          nextHref = upcomingHref;
+          list.dataset.lsbNextHref = nextHref;
+          setStatus('下滑自动加载更多');
+        } else {
+          nextHref = '';
+          list.dataset.lsbNextHref = '';
+          list.dataset.lsbInfiniteDone = '1';
+          setStatus('已加载全部内容');
+          middleInfiniteObserver?.disconnect();
+          middleInfiniteObserver = null;
+        }
+      } catch (_) {
+        if (!document.contains(list)) return;
+        setStatus('加载失败，点击重试', true);
+      } finally {
+        loading = false;
+      }
+    };
+
+    setStatus('下滑自动加载更多');
+    statusEl.onclick = () => {
+      if (statusEl.classList.contains('is-clickable')) loadNextPage();
+    };
+
+    if ('IntersectionObserver' in window) {
+      middleInfiniteObserver = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadNextPage();
+      }, { rootMargin: '260px 0px' });
+      middleInfiniteObserver.observe(statusEl);
+    }
+  }
+
   async function navigateMiddle(href, { push = true, scrollY = 0 } = {}) {
     const targetUrl = new URL(href, location.href);
     const targetKey = middleCacheKey(targetUrl.href);
@@ -3876,9 +4641,13 @@
         }, '', targetUrl.href);
       }
       initializeMiddleQuoteThreads(targetUrl.href);
+      setupMiddleInfiniteScroll(destination.main);
       window.scrollTo(0, Math.max(0, Number(scrollY) || 0));
       invalidateRouteHrefCache();
       schedule();
+      if (targetUrl.pathname === '/' && !destination.main.querySelector('.post-list[data-lsb-infinite-scroll="1"]')) {
+        requestAnimationFrame(() => window.dispatchEvent(new Event('scroll')));
+      }
     } catch (error) {
       if (error?.name === 'AbortError' || sequence !== middleNavigationSequence) return;
       if (push) location.assign(fallbackHref);
@@ -3924,21 +4693,30 @@
         navigateMiddle(target.href || routeHref('home'), { push: true });
         return;
       }
-      // Keep section switches inside the current shell. Topic links are
-      // handled by the dedicated middle-navigation listener below.
-      const isShellNavigation = target.matches(`.${NS}__left a, .${NS}__top-actions a`)
+      // Keep section, tab, and follow-subtab switches inside the current shell for seamless middle-only updates.
+      const isShellNavigation = target.matches(
+        `.${NS}__left .${NS}__nav a, .${NS}__left-forums a, .topic-toolbar .tab-bar a, .${NS}__toolbar-filter-option, .user-follow-subtabs a`
+      )
+        && target.getAttribute('target') !== '_blank'
         && !target.matches('.post-title, .daily-hot-topics-list a')
         && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
       if (isShellNavigation) {
         let shellUrl;
         try { shellUrl = new URL(target.href, location.href); } catch (_) { shellUrl = null; }
-        if (shellUrl?.origin === location.origin && middleCacheKey(shellUrl.href)) {
+        const isStandalonePage = shellUrl && /^\/(?:login|logout|register|gacha|invite_center|nodes|forum_oauth_apps|leaderboard|dog_neo|profile|direct_messages|community_activity)\b/.test(shellUrl.pathname);
+        if (shellUrl && !isStandalonePage && shellUrl.origin === location.origin && middleCacheKey(shellUrl.href)) {
           event.preventDefault();
           closeSettings();
           closeToolbarFilter();
           navigateMiddle(shellUrl.href, { push: true });
           return;
         }
+      }
+      if (target.hasAttribute('data-lsb-user-links-toggle')) {
+        const next = !getValue('userLinksExpanded', false);
+        setValue('userLinksExpanded', next);
+        enhanceUserCard();
+        return;
       }
       if (target.hasAttribute('data-lsb-filter-toggle')) {
         const filter = target.closest(`.${NS}__toolbar-filter`);
@@ -3963,8 +4741,12 @@
         target.textContent = `${next ? '✓ ' : ''}帖子在新标签页打开`;
       }
       if (target.dataset.lsbAction === 'toggle-theme') {
-        const current = document.documentElement.getAttribute('data-themes-color-mode') === 'dark' ? 'light' : 'dark';
+        const isDark = document.documentElement.getAttribute('data-themes-color-mode') === 'dark'
+          || document.documentElement.getAttribute('data-color-scheme-dark-mode-theme') === 'dark'
+          || document.documentElement.getAttribute('data-dark-mode-theme') === 'dark';
+        const current = isDark ? 'light' : 'dark';
         document.documentElement.setAttribute('data-themes-color-mode', current);
+        document.documentElement.setAttribute('data-color-scheme-dark-mode-theme', current);
         setValue('themeMode', current);
       }
       if (target.dataset.lsbAction === 'disable') teardown();
@@ -4029,12 +4811,6 @@
     document.addEventListener('click', (event) => {
       const url = topicLinkForMiddleNavigation(event);
       if (!url) return;
-      // On the home topic list, preserve the source site's native navigation.
-      // Its infinite-scroll plugin saves loaded pages and the visible topic
-      // anchor before leaving, then restores both on browser history return.
-      if (location.pathname === '/'
-        && !getValue('topicNewTab', false)
-        && event.target.closest('.forum-main .post-list:not(.topic-post-list)')) return;
       event.preventDefault();
       closeSettings();
       closeToolbarFilter();
@@ -4049,27 +4825,29 @@
         location.reload();
         return;
       }
-      const historyUrl = new URL(event.state.url || location.href, location.href);
-      if (historyUrl.pathname === '/') {
-        // The source infinite-scroll plugin keeps its list and loading state in
-        // a page-lifetime closure. Replacing only .forum-main cannot rebind it,
-        // so re-enter the home history entry once to initialize it correctly.
-        location.reload();
-        return;
-      }
       navigateMiddle(event.state.url || location.href, {
         push: false,
         scrollY: event.state.scrollY || 0
       });
     });
-    window.addEventListener('scroll', () => {
+    window.addEventListener('scroll', (event) => {
+      // The source infinite-scroll closure remains alive during middle-only
+      // topic navigation. Do not let it run against its detached home list and
+      // fetch topic pages as if they were subsequent home pages.
+      if (
+        !document.querySelector('.forum-main .post-list:not(.topic-post-list)')
+        || document.querySelector('.forum-main .post-list[data-lsb-infinite-scroll="1"]')
+      ) {
+        event.stopImmediatePropagation();
+        return;
+      }
       if (historyScrollScheduled) return;
       historyScrollScheduled = true;
       requestAnimationFrame(() => {
         historyScrollScheduled = false;
         updateCurrentHistoryScroll();
       });
-    }, { passive: true });
+    }, { capture: true, passive: true });
   }
 
   function enhance() {
@@ -4096,6 +4874,7 @@
       enhanceUserCard();
       enhanceSidebarCards();
       enhanceLeftForums();
+      enhanceLeftWidgets();
       enhanceToolbar();
       enhanceHotTopics();
       enhanceActiveUsers();
@@ -4136,7 +4915,7 @@
         const target = mutation.target.nodeType === Node.ELEMENT_NODE
           ? mutation.target
           : mutation.target.parentElement;
-        return !target?.closest?.(`.${NS}__left,.${NS}__top-actions,.${NS}__user-dropdown,.${NS}__settings,.${NS}__footer,.${NS}__card-heading,.${NS}__row-metrics`);
+        return !target?.closest?.(`.${NS}__left,.${NS}__top-actions,.${NS}__user-dropdown,.${NS}__settings,.${NS}__footer,.${NS}__card-heading,.${NS}__row-metrics,.${NS}__user-links-toggle,.${NS}__infinite-status`);
       });
       if (!hasNativeChange) return;
       invalidateRouteHrefCache();

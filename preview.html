@@ -1,21 +1,24 @@
 <!doctype html>
-<html lang="zh-CN" data-themes-color-mode="light">
+<html lang="zh-CN" data-color-scheme-dark-mode-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>LINUX SB 现代化界面预览</title>
+  <title>LINUX SB 现代化界面预览 (v0.9.0)</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; color: #1f2329; background: #f5f7f9; }
     a { color: inherit; text-decoration: none; }
     .top { background: #fff; }
     .bar { display: flex; align-items: center; }
+    .bar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .bar-right { display: flex; align-items: center; gap: 8px; }
     .brand { font-weight: 800; }
-    .search-form { display: flex; }
-    .search-field, .search-input { padding: 8px; }
-    .nav-mine { margin-left: auto; }
-    /* Simulate the signed-in source header entry consumed by the userscript. */
-    .my-pies-source { display: none; }
+    .brand-mobile { display: none; }
+    .meilisearch-search-top-form { display: flex; align-items: center; }
+    .meilisearch-search-top-form input[type="search"] { border: 0; outline: 0; background: transparent; width: 100%; }
+    .meilisearch-search-top-form button { border: 0; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .color-scheme-top-link svg { width: 18px; height: 18px; display: none; }
+    .color-scheme-top-link svg[data-color-scheme-icon="auto"] { display: block; }
     .forum-layout { display: flex; }
     .forum-main { flex: 1; }
     .sidebar { width: 340px; }
@@ -31,39 +34,146 @@
     .pinned { background: #e8f7f0; color: #00b96b; }
     .pagination ul { display: flex; gap: 6px; }
     .pagination a { display: block; padding: 6px 12px; background: #fff; }
+
+    /* 原站称号徽章 / 红包标签 / 页码样式（离线预览还原） */
+    .gacha-sidebar-title { display: flex; align-items: center; gap: 4px; }
+    .gacha-title-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 1px 6px; border-radius: 4px;
+      background: #fff7e6; color: #d46b08; border: 1px solid #ffd591;
+      font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap;
+    }
+    .gacha-title-rarity {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 0 4px; border-radius: 3px;
+      background: #fa8c16; color: #fff; font-size: 10px; font-weight: 800; line-height: 1.4;
+    }
+    .user-state-tags { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #86909c; }
+    .user-state-tag {
+      display: inline-flex; align-items: center; padding: 0 5px; border-radius: 4px;
+      background: #fff7e6; color: #d46b08; font-size: 11px; font-weight: 600;
+    }
+    .red-packet-title-tags { display: inline-flex; align-items: center; flex-shrink: 0; }
+    .red-packet-title-status {
+      display: inline-flex; align-items: center; height: 20px; padding: 0 6px;
+      font-size: 11px; font-weight: 600; border-radius: 4px; white-space: nowrap;
+    }
+    .red-packet-title-status.is-random { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+    .red-packet-title-status.is-discussion { background: #fff2e8; color: #d4380d; border: 1px solid #ffbb96; }
+    .topic-pages { display: inline-flex; align-items: center; gap: 4px; color: #86909c; font-size: 11.5px; flex-shrink: 0; margin-left: 2px; }
+    .topic-pages svg { width: 13px; height: 13px; opacity: 0.65; }
+    .topic-pages a { color: #86909c; padding: 0 2px; }
+    .topic-pages a:hover { color: #00b96b; }
   </style>
 </head>
 <body>
   <div class="top">
     <div class="bar">
-      <a class="brand" href="/">LINUX SB</a>
-      <a class="my-pies-source" href="/user/1?tab=pies">我的烧饼</a>
-      <form class="search-form">
-        <select class="search-field"><option>标题</option></select>
-        <input class="search-input" placeholder="搜索帖子、用户、标签或内容...">
-        <button class="search-btn" type="submit" aria-label="搜索">搜索</button>
-      </form>
-      <a class="nav-mine" href="/user/1">
-        <img class="avatar-img" src="https://api.dicebear.com/9.x/bottts-neutral/svg?seed=token_purple" alt="token">
-      </a>
+      <div class="bar-left">
+        <a class="brand" href="/">
+          <span class="brand-full">LINUX SB - 人人都有饼吃的AI社区！</span>
+          <span class="brand-mobile">LINUX SB</span>
+        </a>
+        <div class="bar-left-actions">
+          <nav class="forum-enhancements-top-menu" aria-label="自定义顶部导航">
+            <a class="forum-link forum-enhancements-custom-top-link" href="/leaderboard?type=points">用户榜单</a>
+            <a class="forum-link forum-enhancements-custom-top-link" href="/invite_center">邀请中心</a>
+            <a class="forum-link forum-enhancements-custom-top-link" href="/gacha">称号中心</a>
+            <a class="forum-link forum-enhancements-custom-top-link" href="/nodes?tab=everyone">节点中心</a>
+            <a class="forum-link forum-enhancements-custom-top-link" href="/forum_oauth_apps?view=directory">应用接入</a>
+            <a class="forum-link forum-enhancements-custom-top-link" href="https://catfk.com/shop/linuxsb" target="_blank" rel="noopener noreferrer">烧饼商店</a>
+          </nav>
+        </div>
+      </div>
+
+      <div class="bar-right">
+        <form class="meilisearch-search-top-form" role="search" aria-label="站内搜索" action="#search">
+          <input type="search" name="q" aria-label="搜索关键词" placeholder="搜索帖子、用户、标签...">
+          <button type="submit" aria-label="搜索">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.7"/>
+              <path d="m13 13 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </form>
+        <div class="bar-action-group bar-action-group-after-search">
+          <a class="color-scheme-top-link" href="#color_scheme" title="切换色系" aria-label="切换色系" onclick="event.preventDefault(); const h=document.documentElement; const d=h.getAttribute('data-color-scheme-dark-mode-theme')==='dark'?'light':'dark'; h.setAttribute('data-color-scheme-dark-mode-theme',d); h.setAttribute('data-themes-color-mode',d);">
+            <svg data-color-scheme-icon="auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="13" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+            </svg>
+          </a>
+        </div>
+        <a class="nav-mine" href="/user/5054" title="token">
+          <img class="avatar-img" src="https://api.dicebear.com/9.x/bottts-neutral/svg?seed=token_purple" alt="token">
+        </a>
+      </div>
     </div>
   </div>
 
   <main class="wrap">
+    <!-- 模拟原站新版固定左侧栏（脚本会自动隐藏它并将内容无重叠同步至现代化左栏） -->
+    <div class="forum-enhancements-left-fixed">
+      <nav class="forum-enhancements-left-navigation" aria-label="版块导航">
+        <ul id="native-left-forums"></ul>
+      </nav>
+      <section class="card sidebar-card quick-card forum-enhancements-left-announcements">
+        <div class="quick-wrap">
+          <div class="quick-title">站务公告</div>
+          <ul class="quick-links forum-enhancements-announcement-links">
+            <li><a href="https://linux.sb/dog_neo"><span>NEO大搜捕 &gt;&gt;</span></a></li>
+            <li><a href="https://linux.sb/forum_oauth_apps?view=directory"><span>推荐应用广场 &gt;&gt;</span></a></li>
+          </ul>
+        </div>
+      </section>
+      <section class="card sidebar-card quick-card daily_star_card" aria-label="最近24小时之星">
+        <div class="quick-wrap">
+          <div class="daily_star_item">
+            <div class="quick-title daily_star_heading"><span class="daily_star_mark" aria-hidden="true">★</span><strong>发帖之星</strong></div>
+            <a class="daily_star_user" href="/user/11670">
+              <span class="daily_star_avatar"><img class="avatar-img" src="https://api.dicebear.com/9.x/bottts-neutral/svg?seed=star1" alt="痛失姓名的站长"></span>
+              <span class="daily_star_info"><strong>痛失姓名的站长</strong><span>发帖 <b>4</b> 篇</span></span>
+            </a>
+          </div>
+          <div class="daily_star_item">
+            <div class="quick-title daily_star_heading"><span class="daily_star_mark" aria-hidden="true">★</span><strong>水帖之星</strong></div>
+            <a class="daily_star_user" href="/user/21065">
+              <span class="daily_star_avatar"><img class="avatar-img" src="https://api.dicebear.com/9.x/bottts-neutral/svg?seed=star2" alt="jp430"></span>
+              <span class="daily_star_info"><strong>jp430</strong><span>回帖 <b>71</b> 条</span></span>
+            </a>
+          </div>
+          <div class="daily_star_item">
+            <div class="quick-title daily_star_heading"><span class="daily_star_mark" aria-hidden="true">★</span><strong>财富之星</strong></div>
+            <a class="daily_star_user" href="/user/34377">
+              <span class="daily_star_avatar"><img class="avatar-img" src="https://api.dicebear.com/9.x/bottts-neutral/svg?seed=star3" alt="wmz"></span>
+              <span class="daily_star_info"><strong>wmz</strong><span>积分 <b>+230816</b></span></span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <div class="home-shell">
       <div class="forum-layout">
         <div class="forum-main">
           <div class="main-panel">
             <div class="topic-toolbar">
               <div class="tab-bar">
-                <a class="tab active" href="#">最新发布</a>
-                <a class="tab" href="#">最新回复</a>
-                <a class="tab" href="#">热门</a>
-                <a class="tab" href="#">精华</a>
-                <a class="tab" href="#">抽奖</a>
-                <a class="tab" href="#">发卡</a>
-                <a class="tab" href="#">足迹</a>
+                <a class="tab" href="/index.php?sort=comment">新评论</a>
+                <a class="tab active" href="/index.php?sort=post">新帖子</a>
+                <a class="tab" href="/topic_featured">精华</a>
+                <a class="tab" href="/hot_discussions">热议</a>
+                <a class="tab" href="/index.php?sort=lucky">抽奖</a>
+                <a class="tab" href="/index.php?sort=card">发卡</a>
+                <a class="tab" href="/index.php?sort=red_packet">红包</a>
+                <a class="tab" href="/index.php?sort=following">关注</a>
+                <a class="tab" href="/resource_vote_ranking">优选</a>
+                <a class="tab" href="/history">足迹</a>
               </div>
+              <button type="button" class="home-keyword-filter-button" title="关键词与版块屏蔽设置">
+                <span class="home-keyword-filter-label">屏蔽设置</span>
+                <span class="home-keyword-filter-count">14</span>
+              </button>
             </div>
             <ul class="post-list" id="post-list"></ul>
             <div class="pagination-bar">
@@ -71,6 +181,7 @@
                 <ul>
                   <li><a href="#">1</a></li>
                   <li><a href="#">2</a></li>
+                  <li><a href="#">3</a></li>
                   <li><a href="#">下一页</a></li>
                 </ul>
               </div>
@@ -82,17 +193,54 @@
           <div class="card sidebar-card user-card">
             <div class="user-wrap">
               <div class="user-header">
-                <img class="avatar-img" src="https://api.dicebear.com/9.x/bottts-neutral/svg?seed=token_purple" alt="token">
-                <div class="user-info-wrap">
-                  <div class="user-name">token</div>
-                  <div class="user-rank">积分 2500　经验 1280</div>
+                <div class="user-header-info">
+                  <img class="avatar-img user-avatar-big" src="https://api.dicebear.com/9.x/bottts-neutral/svg?seed=token_purple" alt="token">
+                  <div>
+                    <div class="user-name">token</div>
+                    <div class="gacha-sidebar-title">
+                      <span class="gacha-title-badge">传说之龙 <span class="gacha-title-rarity">SSR</span></span>
+                    </div>
+                    <div class="user-state-tags">
+                      <span class="user-state-tag">创作者</span>
+                      <span>UID 5054</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div class="user-actions">
-                <a href="#" data-count="12">我的主题</a>
-                <a href="#" data-count="56">我的回复</a>
-                <a href="#" data-count="128">我的收藏</a>
+
+              <!-- 原站新版 6 项数据网格 -->
+              <div class="user-follow-panel-info">
+                <a href="/user/5054?tab=points">积分 <b>12.8K</b></a>
+                <a href="/user/5054?tab=pies">烧饼 <b>0</b></a>
+                <a href="/user/5054?tab=followers">粉丝 <b>0</b></a>
+                <a href="/user/5054?tab=following">关注 <b>0</b></a>
+                <a href="/user/5054?tab=topics">主题 <b>17</b></a>
+                <a href="/user/5054?tab=replies">回复 <b>291</b></a>
               </div>
+
+              <!-- 原站完整 18 项快捷入口 -->
+              <div class="user-links">
+                <a href="/user/5054?tab=topics">我的主题</a>
+                <a href="/user/5054?tab=replies">我的回帖</a>
+                <a href="/user/5054?tab=attachments">我的附件</a>
+                <a href="/community_activity">社区活跃度</a>
+                <a href="/user/5054?tab=pies">我的烧饼</a>
+                <a href="/direct_messages">我的私信</a>
+                <a href="/gacha?tab=mine">我的称号</a>
+                <a href="/invite_center">邀请中心</a>
+                <a href="/nodes?tab=mine">我的节点</a>
+                <a href="/user/5054?tab=points">我的积分</a>
+                <a href="/user/5054?tab=signature">我的签名</a>
+                <a href="/user/5054?tab=pins">我的置顶</a>
+                <a href="/user/5054?tab=ads">我的广告</a>
+                <a href="/user/5054?tab=favorites">我的收藏</a>
+                <a href="/user/5054?tab=blocks">屏蔽名单</a>
+                <a href="/user/5054?tab=privacy">我的隐私</a>
+                <a href="/user/5054?tab=notifications">我的通知<span class="notify-badge" data-notification-count="3">3</span></a>
+                <a href="/profile">个人设置</a>
+              </div>
+
+              <a class="side-publish" href="/topic_edit">+ 发帖</a>
             </div>
           </div>
 
@@ -103,13 +251,6 @@
             </div>
           </div>
 
-          <div class="card sidebar-card forum-enhancements-sidebar-card">
-            <div class="quick-wrap">
-              <div class="quick-title">版块统计</div>
-              <ul class="quick-links forum-enhancements-sidebar-list" id="forums"></ul>
-            </div>
-          </div>
-
           <div class="card sidebar-card online-users-card">
             <div class="online-users-wrap">
               <div class="online-users-head">
@@ -117,7 +258,7 @@
                 <span class="online-users-count">128 人</span>
               </div>
               <div class="online-users-grid" id="online-users"></div>
-              <div class="online-users-more">今日 1,256 位用户活跃</div>
+              <div class="online-users-more">当前 128 位用户在线</div>
             </div>
           </div>
         </aside>
@@ -126,109 +267,106 @@
   </main>
 
   <script>
+    // 1. 填充原站新版左侧固定栏版块
+    const nativeForums = [
+      ['社区首页', '/', '', 'var(--brand)', true],
+      ['我的关注', '/index.php?sort=following', '', 'var(--brand)', false],
+      ['错误地方', '/forum/1', '12146', '#004cff', false],
+      ['技术交流', '/forum/4', '2229', '#00bd26', false],
+      ['资源分享', '/forum/3', '1257', '#516185', false],
+      ['福利放送', '/forum/2', '1865', '#ff0059', false],
+      ['求助问答', '/forum/5', '3504', '#54a800', false],
+      ['深度思考', '/forum/7', '443', '#722ed1', false],
+      ['我要推广', '/forum/8', '3951', '#996b52', false],
+      ['社区治理', '/forum/6', '393', '#ff751a', false],
+      ['社区公告', '/forum/9', '49', '#516185', false],
+      ['大禹治水', '/forum/10', '785', '#516185', false]
+    ];
+    document.querySelector('#native-left-forums').innerHTML = nativeForums.map(([name, href, count, color, active]) => `
+      <li>
+        <a class="${active ? 'active' : ''}" style="--forum-enhancements-color:${color}" href="${href}">
+          <span class="forum-enhancements-left-dot" aria-hidden="true"></span>
+          <span class="forum-enhancements-left-name">${name}</span>
+          ${count ? `<span class="forum-enhancements-left-count">${count}</span>` : ''}
+        </a>
+      </li>
+    `).join('');
+
+    // 2. 填充原站新版帖子列表（含发帖人、最后回复、节点标签、红包徽章、回复/浏览统计、0回复测试）
+    const userIcon = `<svg class="meta-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.8-4 4.5-6 8-6s6.2 2 8 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+    const tagIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11V3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/></svg>`;
+
     const topics = [
-      ['panda', '如何才不这么痛苦', '虾仁虾仁', '求助问答', 46, '2分钟前', true, 'hot'],
-      ['purple1', '今日分享原创内容和教程 加精+1000积分', '痛失姓名的站长', '技术交流', 51, '25分钟前', true, 'hot'],
-      ['purple2', '发布真实经验教程 获取积分/投币 以及创作者身份', '痛失姓名的站长', '社区公告', 91, '9小时前', true, 'hot'],
-      ['dog', '评论升级了！', 'Matcha', '技术交流', 24, '刚刚', false, 'hot-unread'],
-      ['stripes', '# 🎁 AI API 体验福利活动继续！（20份体验额度）', 'MX', '福利放送', 174, '刚刚', false, 'lottery'],
-      ['smiley', '论坛的规则，最后大多是为了保护站长自己', 'ulofi', '技术交流', 12, '1分钟前', false, 'none'],
-      ['debug', '【skills分享】debug-log-first —— 让 AI 先看日志，再动手修 Bug', '柏API中转站', '技术交流', 22, '2分钟前', false, 'lottery'],
-      ['gemini', 'Gemini 学生优惠复活了', '学官网', '技术交流', 0, '3分钟前', false, 'none'],
-      ['music', '《毕业歌》', 'HammonD', '资源分享', 4, '3分钟前', false, 'none'],
-      ['bear', '也搞了个飞书主题😀', 'Jink', '技术交流', 9, '3分钟前', false, 'none']
+      { seed: 'Felix', title: '很抱歉占用公共资源', forum: '求助问答', forumHref: '/forum/5', author: '心碎小狗', authorTime: '2天前', lastUser: '林间鹿', lastTime: '3小时前', replies: 722, views: '8.3K', pinned: true, redPacket: ['is-random', '随机红包'], pages: [2, 3, '…', 13, 14, 15], tags: [] },
+      { seed: 'Trouble', title: '在烧饼社区快速获取积分的方法（积分宝典）20261125更新', forum: '社区公告', forumHref: '/forum/9', author: '痛失姓名的站长', authorTime: '2026-08-26', lastUser: '猫柠柒', lastTime: '1小时前', replies: 213, views: '33.7K', pinned: true, redPacket: ['is-discussion', '讨论红包'], pages: [2, 3, 4, 5], tags: ['积分规则', '新人必看'] },
+      { seed: 'Fluffy', title: 'Codex自动化视频制作实战：从Skill技能封装到历史人物传记视频，一键完成文案、图片与剪辑', forum: '资源分享', forumHref: '/forum/3', author: '小落', authorTime: '21分钟前', lastUser: 'Stanly', lastTime: '14分钟前', replies: 2, views: '45', pinned: false, redPacket: null, pages: [], tags: [] },
+      { seed: 'Chester', title: '免费纯净台湾家宽机场，适合跑Ai', forum: '资源分享', forumHref: '/forum/3', author: 'hds520', authorTime: '39分钟前', lastUser: 'jp430', lastTime: '38分钟前', replies: 1, views: '87', pinned: false, redPacket: null, pages: [], tags: [] },
+      { seed: 'API', title: '最近的公益站好多', forum: '错误地方', forumHref: '/forum/1', author: '人类观察日记', authorTime: '43分钟前', lastUser: 'jp430', lastTime: '38分钟前', replies: 1, views: '37', pinned: false, redPacket: null, pages: [], tags: [] },
+      { seed: 'Gemini', title: 'gameartai公益站（0回复测试项）', forum: '我要推广', forumHref: '/forum/8', author: 'jp430', authorTime: '刚刚', lastUser: '', lastTime: '', replies: 0, views: '28', pinned: false, redPacket: null, pages: [], tags: [] },
+      { seed: 'Aneka', title: '彭博社报道：手机存储芯片合约价近两年首跌', forum: '错误地方', forumHref: '/forum/1', author: 'falling42', authorTime: '1小时前', lastUser: 'jp430', lastTime: '39分钟前', replies: 1, views: '25', pinned: false, redPacket: null, pages: [], tags: [] },
+      { seed: 'Gizmo', title: '关于对穿衣自由的一点蛐蛐', forum: '错误地方', forumHref: '/forum/1', author: 'kitty', authorTime: '5小时前', lastUser: 'aisa', lastTime: '4分钟前', replies: 30, views: '159', pinned: false, redPacket: ['is-random', '随机红包'], pages: [], tags: [] },
+      { seed: 'Jack', title: '[胡闹CA] 建了一个我的公开CA', forum: '技术交流', forumHref: '/forum/4', author: 'jskwkckdlxk', authorTime: '5小时前', lastUser: 'jp430', lastTime: '5小时前', replies: 1, views: '65', pinned: false, redPacket: null, pages: [], tags: [] },
+      { seed: 'Bear', title: '听说本地部署qwen4很牛逼 有试过的吗？', forum: '错误地方', forumHref: '/forum/1', author: '痛失姓名的站长', authorTime: '7小时前', lastUser: '我不是大佬', lastTime: '1小时前', replies: 10, views: '150', pinned: false, redPacket: null, pages: [], tags: [] }
     ];
 
-    const avatarMap = {
-      'panda': 'https://api.dicebear.com/9.x/adventurer/svg?seed=Felix',
-      'purple1': 'https://api.dicebear.com/9.x/bottts-neutral/svg?seed=Trouble',
-      'purple2': 'https://api.dicebear.com/9.x/bottts-neutral/svg?seed=Fluffy',
-      'dog': 'https://api.dicebear.com/9.x/avataaars/svg?seed=Chester',
-      'stripes': 'https://api.dicebear.com/9.x/identicon/svg?seed=API',
-      'smiley': 'https://api.dicebear.com/9.x/micah/svg?seed=Aneka',
-      'debug': 'https://api.dicebear.com/9.x/bottts/svg?seed=Gizmo',
-      'gemini': 'https://api.dicebear.com/9.x/identicon/svg?seed=Gemini',
-      'music': 'https://api.dicebear.com/9.x/pixel-art/svg?seed=Jack',
-      'bear': 'https://api.dicebear.com/9.x/thumbs/svg?seed=Bear'
-    };
-
-    document.querySelector('#post-list').innerHTML = topics.map((x, i) => `
-      <li class="post-item ${x[6] ? 'topic-pinned' : ''}">
+    document.querySelector('#post-list').innerHTML = topics.map((t, i) => `
+      <li class="post-item ${t.pinned ? 'topic-pinned' : ''}">
         <div class="post-avatar">
-          <img class="avatar-img" src="${avatarMap[x[0]] || 'https://api.dicebear.com/9.x/bottts-neutral/svg?seed=' + x[0]}" alt="${x[2]}">
+          <a class="avatar-profile-link" href="/user/${100 + i}">
+            <img class="avatar-img" src="https://api.dicebear.com/9.x/bottts-neutral/svg?seed=${t.seed}" alt="${t.author}">
+          </a>
         </div>
         <div class="post-body">
           <div class="post-title-row">
-            ${x[6] ? '<span class="topic-badge pinned">置顶</span>' : ''}
-            <a class="post-title" href="#topic-${i}">${x[1]}</a>
+            ${t.pinned ? '<span class="topic-badge pinned">置顶</span>' : ''}
+            <a class="post-title" href="#topic-${i}">${t.title}</a>
+            ${t.redPacket ? `<span class="red-packet-title-tags"><span class="red-packet-title-status ${t.redPacket[0]}">${t.redPacket[1]}</span></span>` : ''}
+            ${t.pages.length ? `<span class="topic-pages">${t.pages.map(p => p === '…' ? '<span>…</span>' : `<a href="#topic-${i}?p=${p}">${p}</a>`).join('')}</span>` : ''}
           </div>
           <div class="post-meta">
-            <span>${x[2]}</span>
-            <span>${x[4]}</span>
-            <span>${x[5]}</span>
+            <a class="post-forum-badge" href="${t.forumHref}">${t.forum}</a>
+            <span><a href="/user/${100 + i}">${userIcon}${t.author}</a> ${t.authorTime}</span>
+            <span class="post-forum-meta"><a href="${t.forumHref}">${t.forum}</a></span>
+            <span class="post-list-mobile-replies">${t.replies}</span>
+            ${t.lastUser ? `<a href="#topic-${i}?replyid=1" title="跳转到最后回复"><span>${userIcon}${t.lastUser}</span> <span>${t.lastTime}</span></a>` : ''}
+            ${t.tags.length ? `<span class="node-list-tags">${tagIcon}${t.tags.map(tag => `<a href="/node/${tag}">${tag}</a>`).join(' ')}</span>` : ''}
           </div>
+        </div>
+        <div class="post-list-stats">
+          <span><strong>${t.replies}</strong>回复</span>
+          <span><strong>${t.views}</strong>浏览</span>
         </div>
       </li>
     `).join('');
 
+    // 3. 热门话题
     const hotTopics = [
-      ['Linux 内核 6.10 发布', '9.2K'],
-      ['开发者必备的效率工具', '6.7K'],
-      ['Docker 容器网络详解', '4.3K'],
-      ['AI 编程助手对比评测', '3.1K'],
-      ['2024 开发者调查报告', '2.8K'],
-      ['开源项目如何做好版本管理', '2.4K'],
-      ['桌面端效率工具推荐', '2.1K'],
-      ['如何搭建自己的家庭服务器', '1.8K']
+      ['很抱歉占用公共资源', '近24小时 142 回复'],
+      ['问下各位，有一个小我10岁的女孩要追我怎么...', '近24小时 89 回复'],
+      ['“去乞讨大佬打赏，叫大佬爸爸”，有人这么干过...', '近24小时 72 回复'],
+      ['有个朋友，已婚，分手十多年的前女友突然加...', '近24小时 55 回复'],
+      ['佬们做游戏都是怎么做的？', '近24小时 48 回复'],
+      ['什么才是爱情？', '近24小时 44 回复'],
+      ['大晚上的，别看了', '近24小时 33 回复'],
+      ['Gemini可以啊！生图可以平替GPT了', '近24小时 32 回复'],
+      ['还可以做哪些好玩的插件呢？', '近24小时 29 回复'],
+      ['今天要不要梭哈？', '近24小时 28 回复']
     ];
-
-    document.querySelector('#hot').innerHTML = hotTopics.map(x => `
+    document.querySelector('#hot').innerHTML = hotTopics.map(([title, count]) => `
       <li>
         <a href="#">
-          <span class="daily-hot-topics-title">${x[0]}</span>
-          <span class="daily-hot-topics-count">${x[1]}</span>
+          <span class="daily-hot-topics-content">
+            <span class="daily-hot-topics-title">${title}</span>
+            <span class="daily-hot-topics-count">${count}</span>
+          </span>
         </a>
       </li>
     `).join('');
 
-    const forums = [
-      ['技术交流', '3,969'],
-      ['资源分享', '295'],
-      ['求助问答', '632'],
-      ['福利放送', '460'],
-      ['深度思考', '98'],
-      ['社区公告', '7']
-    ];
-
-    document.querySelector('#forums').innerHTML = forums.map((x, i) => `
-      <li>
-        <a href="/forum/${i+1}">
-          <span class="forum-enhancements-sidebar-name">${x[0]}</span>
-          <span class="forum-enhancements-sidebar-count">${x[1]}</span>
-        </a>
-      </li>
-    `).join('');
-
-    const activeUsers = [
-      'https://api.dicebear.com/9.x/adventurer/svg?seed=User1',
-      'https://api.dicebear.com/9.x/bottts-neutral/svg?seed=User2',
-      'https://api.dicebear.com/9.x/thumbs/svg?seed=User3',
-      'https://api.dicebear.com/9.x/bottts/svg?seed=User4',
-      'https://api.dicebear.com/9.x/identicon/svg?seed=User5',
-      'https://api.dicebear.com/9.x/adventurer/svg?seed=User6',
-      'https://api.dicebear.com/9.x/bottts-neutral/svg?seed=User7',
-      'https://api.dicebear.com/9.x/thumbs/svg?seed=User8',
-      'https://api.dicebear.com/9.x/bottts/svg?seed=User9',
-      'https://api.dicebear.com/9.x/identicon/svg?seed=User10',
-      'https://api.dicebear.com/9.x/adventurer/svg?seed=User11',
-      'https://api.dicebear.com/9.x/bottts-neutral/svg?seed=User12',
-      'https://api.dicebear.com/9.x/thumbs/svg?seed=User13',
-      'https://api.dicebear.com/9.x/bottts/svg?seed=User14',
-      'https://api.dicebear.com/9.x/identicon/svg?seed=User15'
-    ];
-
+    // 4. 活跃用户
+    const activeUsers = Array.from({ length: 14 }, (_, i) => `https://api.dicebear.com/9.x/bottts-neutral/svg?seed=User${i + 1}`);
     document.querySelector('#online-users').innerHTML = activeUsers.map((src, i) => `
-      <a class="online-users-item" href="#">
+      <a class="online-users-item" href="/user/${200 + i}" title="活跃用户 ${i + 1}">
         <span class="online-users-avatar"><img class="avatar-img" src="${src}" alt="用户"></span>
       </a>
     `).join('');
@@ -236,4 +374,3 @@
   <script src="./linux-forum-beautifier.user.js"></script>
 </body>
 </html>
-
