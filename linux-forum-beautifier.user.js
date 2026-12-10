@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LINUX SB 现代化界面
 // @namespace    https://linux.sb/
-// @version      1.0.2
+// @version      1.0.3
 // @description  将 LINUX SB 重排为现代三栏卡片界面，全面对齐现代设计规范，保留原站登录、发帖、分页和主题功能。
 // @author       You
 // @match        https://linux.sb/*
@@ -31,6 +31,10 @@
   let sharedSidebarFetch = null;
   let sharedSidebarCacheValue = '';
   const middlePageCache = new Map();
+  const prefetchedMiddleFetches = new Map();
+  const PREFETCH_TTL = 20 * 1000;
+  let activePrefetchCount = 0;
+  let topProgressHideTimer = 0;
   const readTopicKeys = new Set();
   const profileCountFetches = new Map();
   const PROFILE_COUNT_CACHE_KEY = `${NS}:profile-counts:v1`;
@@ -899,6 +903,30 @@
     }
     html.${NS} .forum-main.${NS}__middle-loading {
       cursor: progress;
+      opacity: 0.72;
+      transition: opacity 0.14s ease;
+    }
+    .${NS}__progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .${NS}__progress-bar.is-active {
+      opacity: 1;
+    }
+    .${NS}__progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00c471, #34d399, #00b96b);
+      box-shadow: 0 0 8px rgba(0, 185, 107, 0.45);
+      transform-origin: left center;
+      transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     }
     html.${NS} .mobile-forum-strip {
       display: none !important;
@@ -4427,6 +4455,7 @@
     document.querySelector(`.${NS}__left`)?.remove();
     document.querySelector(`.${NS}__settings`)?.remove();
     document.querySelector(`.${NS}__footer`)?.remove();
+    document.querySelector(`.${NS}__progress-bar`)?.remove();
     document.querySelector('.forum-layout')?.classList.remove(`${NS}__layout`);
   }
 
@@ -4820,6 +4849,105 @@
     }
   }
 
+  function ensureTopProgressBar() {
+    let bar = document.querySelector(`.${NS}__progress-bar`);
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = `${NS}__progress-bar`;
+      bar.innerHTML = `<div class="${NS}__progress-bar-fill"></div>`;
+      document.body?.append(bar);
+    }
+    return bar;
+  }
+
+  function startTopProgress() {
+    const bar = ensureTopProgressBar();
+    const fill = bar.querySelector(`.${NS}__progress-bar-fill`);
+    if (!fill) return;
+    window.clearTimeout(topProgressHideTimer);
+    fill.style.transition = 'none';
+    fill.style.width = '12%';
+    bar.classList.add('is-active');
+    void fill.offsetWidth;
+    fill.style.transition = 'width 2.4s cubic-bezier(0.12, 0.8, 0.24, 1)';
+    fill.style.width = '82%';
+  }
+
+  function finishTopProgress() {
+    const bar = document.querySelector(`.${NS}__progress-bar`);
+    const fill = bar?.querySelector(`.${NS}__progress-bar-fill`);
+    if (!bar || !fill) return;
+    fill.style.transition = 'width 0.16s ease-out';
+    fill.style.width = '100%';
+    window.clearTimeout(topProgressHideTimer);
+    topProgressHideTimer = window.setTimeout(() => {
+      bar.classList.remove('is-active');
+      topProgressHideTimer = window.setTimeout(() => {
+        fill.style.transition = 'none';
+        fill.style.width = '0%';
+      }, 220);
+    }, 140);
+  }
+
+  function prunePrefetchCache() {
+    const now = Date.now();
+    prefetchedMiddleFetches.forEach((entry, key) => {
+      if (now - entry.time > PREFETCH_TTL) prefetchedMiddleFetches.delete(key);
+    });
+    while (prefetchedMiddleFetches.size > 6) {
+      prefetchedMiddleFetches.delete(prefetchedMiddleFetches.keys().next().value);
+    }
+  }
+
+  function fetchMiddleDestination(href, { isPrefetch = false } = {}) {
+    const targetUrl = new URL(href, location.href);
+    const targetKey = middleCacheKey(targetUrl.href);
+    if (!targetKey) return Promise.reject(new Error('无效目标地址'));
+
+    const cachedPage = middlePageCache.get(targetKey);
+    if (cachedPage) return Promise.resolve({ destination: cachedPage, fallbackHref: targetUrl.href });
+
+    prunePrefetchCache();
+    const existing = prefetchedMiddleFetches.get(targetKey);
+    if (existing && Date.now() - existing.time <= PREFETCH_TTL) {
+      return existing.promise;
+    }
+
+    if (isPrefetch && activePrefetchCount >= 2) return Promise.resolve(null);
+    if (isPrefetch) activePrefetchCount += 1;
+
+    const promise = (async () => {
+      let fallbackHref = targetUrl.href;
+      try {
+        const response = await fetch(targetUrl.href, { credentials: 'same-origin' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        fallbackHref = response.url || fallbackHref;
+        if (response.redirected && middleCacheKey(response.url) !== targetKey) {
+          return { redirectedUrl: response.url, fallbackHref };
+        }
+        const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const main = parsed.querySelector('.forum-main');
+        if (!main) throw new Error('目标页面缺少主内容区域');
+        if (parsed.querySelector('.forum-layout > .sidebar') && !document.querySelector('.forum-layout > .sidebar')) {
+          throw new Error('当前页面缺少侧边栏容器，改用完整跳转');
+        }
+        absolutizeElementUrls(main, response.url || targetUrl.href);
+        const destination = { main, title: parsed.title || document.title };
+        return { destination, fallbackHref };
+      } catch (error) {
+        prefetchedMiddleFetches.delete(targetKey);
+        if (isPrefetch) return null;
+        error.fallbackHref = fallbackHref;
+        throw error;
+      } finally {
+        if (isPrefetch) activePrefetchCount = Math.max(0, activePrefetchCount - 1);
+      }
+    })();
+
+    prefetchedMiddleFetches.set(targetKey, { time: Date.now(), promise });
+    return promise;
+  }
+
   async function navigateMiddle(href, { push = true, scrollY = 0 } = {}) {
     const targetUrl = new URL(href, location.href);
     const targetKey = middleCacheKey(targetUrl.href);
@@ -4836,30 +4964,25 @@
 
     const outgoingMain = document.querySelector('.forum-main');
     outgoingMain?.classList.add(`${NS}__middle-loading`);
+    const hasWarmCache = middlePageCache.has(targetKey);
+    if (!hasWarmCache) startTopProgress();
+
     let destination = middlePageCache.get(targetKey);
     let fallbackHref = targetUrl.href;
     try {
       if (!destination) {
-        const response = await fetch(targetUrl.href, {
-          credentials: 'same-origin',
-          signal: controller.signal
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        fallbackHref = response.url || fallbackHref;
-        if (response.redirected && middleCacheKey(response.url) !== targetKey) {
-          if (push) location.assign(response.url);
+        const result = await fetchMiddleDestination(targetUrl.href);
+        if (sequence !== middleNavigationSequence) return;
+        if (!result) throw new Error('预取结果为空');
+        fallbackHref = result.fallbackHref || fallbackHref;
+        if (result.redirectedUrl) {
+          if (push) location.assign(result.redirectedUrl);
           else location.reload();
           return;
         }
-        const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
-        const main = parsed.querySelector('.forum-main');
-        if (!main) throw new Error('目标页面缺少主内容区域');
-        if (parsed.querySelector('.forum-layout > .sidebar') && !document.querySelector('.forum-layout > .sidebar')) {
-          throw new Error('当前页面缺少侧边栏容器，改用完整跳转');
-        }
-        absolutizeElementUrls(main, response.url || targetUrl.href);
-        destination = { main, title: parsed.title || document.title };
+        destination = result.destination;
         middlePageCache.set(targetKey, destination);
+        prefetchedMiddleFetches.delete(targetKey);
       }
       if (sequence !== middleNavigationSequence) return;
 
@@ -4897,12 +5020,13 @@
       }
     } catch (error) {
       if (error?.name === 'AbortError' || sequence !== middleNavigationSequence) return;
-      if (push) location.assign(fallbackHref);
+      if (push) location.assign(error?.fallbackHref || fallbackHref);
       else location.reload();
     } finally {
       if (sequence === middleNavigationSequence) {
         middleNavigationPending = false;
         document.querySelector('.forum-main')?.classList.remove(`${NS}__middle-loading`);
+        if (!hasWarmCache) finishTopProgress();
       }
     }
   }
@@ -5043,27 +5167,22 @@
       });
     });
 
-    // Warm the browser cache while the user is aiming at a topic. This keeps
-    // normal native navigation semantics, but removes a network round trip
-    // from the common hover/click path on desktop and pointer-down on touch.
+    // Prefetch into the in-memory fetch Promise cache so hover/pointerdown and click
+    // share the exact same HTTP request (no wasted duplicate no-cache <link rel="prefetch">).
     const topicLinkFromEvent = (event) => event.target.closest?.(
-      '.forum-main .post-list:not(.topic-post-list) .post-title[href]'
+      '.forum-main .post-list:not(.topic-post-list) .post-title[href], .daily-hot-topics-list a[href]'
     );
     const prefetchTopic = (link) => {
-      if (!link || prefetchedTopicUrls.size >= 16) return;
+      if (!link || !hasFullForumShell() || getValue('topicNewTab', false)) return;
       let url;
       try {
         url = new URL(link.href, location.href);
       } catch (_) {
         return;
       }
-      if (url.origin !== location.origin || url.href === location.href || prefetchedTopicUrls.has(url.href)) return;
-      prefetchedTopicUrls.add(url.href);
-      const hint = document.createElement('link');
-      hint.rel = 'prefetch';
-      hint.as = 'document';
-      hint.href = url.href;
-      document.head?.append(hint);
+      const key = middleCacheKey(url.href);
+      if (!key || url.origin !== location.origin || key === middleCacheKey(displayedMiddleUrl)) return;
+      fetchMiddleDestination(url.href, { isPrefetch: true });
     };
     document.addEventListener('pointerover', (event) => {
       const link = topicLinkFromEvent(event);
@@ -5071,7 +5190,7 @@
       const timer = window.setTimeout(() => {
         topicPrefetchTimers.delete(link);
         prefetchTopic(link);
-      }, 70);
+      }, 120);
       topicPrefetchTimers.set(link, timer);
     }, { passive: true });
     document.addEventListener('pointerout', (event) => {
@@ -5193,7 +5312,7 @@
         const target = mutation.target.nodeType === Node.ELEMENT_NODE
           ? mutation.target
           : mutation.target.parentElement;
-        return !target?.closest?.(`.${NS}__left,.${NS}__top-actions,.${NS}__user-dropdown,.${NS}__settings,.${NS}__footer,.${NS}__card-heading,.${NS}__row-metrics,.${NS}__user-links-toggle,.${NS}__infinite-status`);
+        return !target?.closest?.(`.${NS}__left,.${NS}__top-actions,.${NS}__user-dropdown,.${NS}__settings,.${NS}__footer,.${NS}__card-heading,.${NS}__row-metrics,.${NS}__user-links-toggle,.${NS}__infinite-status,.${NS}__progress-bar`);
       });
       if (!hasNativeChange) return;
       invalidateRouteHrefCache();
