@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LINUX SB 现代化界面
 // @namespace    https://linux.sb/
-// @version      0.9.11
+// @version      0.9.12
 // @description  将 LINUX SB 重排为现代三栏卡片界面，全面对齐现代设计规范，保留原站登录、发帖、分页和主题功能。
 // @author       You
 // @match        https://linux.sb/*
@@ -1453,10 +1453,10 @@
       height: 18px !important;
       padding: 0 5px !important;
       border-radius: 999px !important;
-      background: var(--lsbm-accent-soft) !important;
-      color: var(--lsbm-accent) !important;
+      background: var(--lsbm-line) !important;
+      color: var(--lsbm-secondary) !important;
       font-size: 11px !important;
-      font-weight: 700 !important;
+      font-weight: 600 !important;
       line-height: 1 !important;
     }
     html.${NS} .topic-toolbar .home-keyword-filter-count[hidden] {
@@ -1739,10 +1739,14 @@
     }
     html.${NS} .post-list-stats strong {
       display: block !important;
-      color: var(--lsbm-accent) !important;
+      color: var(--lsbm-secondary) !important;
       font-size: 13.5px !important;
-      font-weight: 700 !important;
+      font-weight: 600 !important;
       line-height: 1.25 !important;
+    }
+    html.${NS} .post-list-stats > span:last-child strong {
+      color: var(--lsbm-muted) !important;
+      font-weight: 500 !important;
     }
     html.${NS} .red-packet-title-tags,
     html.${NS} .red-packet-title-status {
@@ -1990,10 +1994,14 @@
     }
     .${NS}__profile-stat strong {
       display: block;
-      color: var(--lsbm-accent);
+      color: var(--lsbm-text);
       font-size: 18px;
-      font-weight: 750;
+      font-weight: 700;
       line-height: 1.2;
+      transition: color 0.15s;
+    }
+    .${NS}__profile-stat:hover strong {
+      color: var(--lsbm-accent);
     }
     .${NS}__profile-stat span {
       display: block;
@@ -2059,10 +2067,15 @@
     html.${NS} .sidebar .user-card .user-follow-panel-info b,
     html.${NS} .sidebar .user-card .user-follow-panel-info strong {
       display: block !important;
-      color: var(--lsbm-accent) !important;
+      color: var(--lsbm-text) !important;
       font-size: 14px !important;
-      font-weight: 750 !important;
+      font-weight: 700 !important;
       line-height: 1.2 !important;
+      transition: color 0.15s !important;
+    }
+    html.${NS} .sidebar .user-card .user-follow-panel-info > a:hover b,
+    html.${NS} .sidebar .user-card .user-follow-panel-info > a:hover strong {
+      color: var(--lsbm-accent) !important;
     }
 
     /* Native User Quick Links (.user-links) inside User Card */
@@ -2213,6 +2226,30 @@
     html.${NS} .daily-hot-topics-card .quick-title,
     html.${NS} .daily-hot-topics-card .card-head {
       display: none !important;
+    }
+    html.${NS} .daily-hot-topics-card .daily-hot-topics-tabs {
+      gap: 4px !important;
+      margin: 0 0 8px !important;
+      padding: 3px !important;
+      border-radius: 9px !important;
+      background: var(--lsbm-bg) !important;
+    }
+    html.${NS} .daily-hot-topics-card .daily-hot-topics-tabs .tab {
+      padding: 5px 8px !important;
+      border: 0 !important;
+      border-radius: 7px !important;
+      background: transparent !important;
+      color: var(--lsbm-muted) !important;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+    }
+    html.${NS} .daily-hot-topics-card .daily-hot-topics-tabs .tab:hover {
+      color: var(--lsbm-text) !important;
+    }
+    html.${NS} .daily-hot-topics-card .daily-hot-topics-tabs .tab.active {
+      background: var(--lsbm-accent-soft) !important;
+      color: var(--lsbm-accent) !important;
+      font-weight: 600 !important;
     }
     html.${NS} .daily-hot-topics-list {
       display: flex !important;
