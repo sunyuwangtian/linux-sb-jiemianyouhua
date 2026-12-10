@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LINUX SB 现代化界面
 // @namespace    https://linux.sb/
-// @version      0.9.10
+// @version      0.9.11
 // @description  将 LINUX SB 重排为现代三栏卡片界面，全面对齐现代设计规范，保留原站登录、发帖、分页和主题功能。
 // @author       You
 // @match        https://linux.sb/*
@@ -41,6 +41,7 @@
   let historyScrollScheduled = false;
   let middleNavigationPending = false;
   let middleInfiniteObserver = null;
+  let nativeKeywordFilterButton = null;
 
   // Apply the theme marker before the first paint so the native layout never flashes.
   document.documentElement?.classList.add(NS, BOOTING_CLASS);
@@ -4531,6 +4532,9 @@
   }
 
   function markInitialMiddleHistory() {
+    if (!nativeKeywordFilterButton) {
+      nativeKeywordFilterButton = document.querySelector('[data-home-keyword-filter-open]');
+    }
     displayedMiddleUrl = middleCacheKey(location.href) || location.href;
     history.replaceState({
       ...(history.state || {}),
@@ -4642,16 +4646,21 @@
         const fetchedList = parsed.querySelector('.main-panel > ul.post-list:not(.topic-post-list)');
         const items = fetchedList ? [...fetchedList.querySelectorAll(':scope > li.post-item')] : [];
         const fragment = document.createDocumentFragment();
+        const appendedItems = [];
         items.forEach((item) => {
           absolutizeElementUrls(item, response.url || requestHref);
           const titleHref = item.querySelector('.post-title[href]')?.href || '';
           const key = titleHref ? middleCacheKey(titleHref) : '';
           if (key && seenKeys.has(key)) return;
           if (key) seenKeys.add(key);
+          appendedItems.push(item);
           fragment.append(item);
         });
         list.append(fragment);
         enhanceTopicRows();
+        if (appendedItems.length && typeof window.homeKeywordFilterApply === 'function') {
+          window.homeKeywordFilterApply(appendedItems);
+        }
 
         const upcomingHref = findNextPageHref(parsed, response.url || requestHref);
         if (upcomingHref && upcomingHref !== requestHref) {
@@ -4735,6 +4744,14 @@
       clearStaleMiddleLoading(destination.main);
       destination.main.classList.remove(`${NS}__middle-loading`);
       currentMain.replaceWith(destination.main);
+      const swappedFilterBtn = destination.main.querySelector('[data-home-keyword-filter-open]');
+      if (swappedFilterBtn && nativeKeywordFilterButton && swappedFilterBtn !== nativeKeywordFilterButton) {
+        swappedFilterBtn.replaceWith(nativeKeywordFilterButton);
+      }
+      if (typeof window.homeKeywordFilterApply === 'function') {
+        const rows = [...destination.main.querySelectorAll('.post-list:not(.topic-post-list) > .post-item')];
+        if (rows.length) window.homeKeywordFilterApply(rows);
+      }
       document.title = destination.title;
       displayedMiddleUrl = targetKey;
       if (push) {
@@ -4818,6 +4835,11 @@
           navigateMiddle(shellUrl.href, { push: true });
           return;
         }
+      }
+      if (target.hasAttribute('data-home-keyword-filter-open') && target !== nativeKeywordFilterButton) {
+        event.preventDefault();
+        location.reload();
+        return;
       }
       if (target.hasAttribute('data-lsb-user-links-toggle')) {
         const next = !getValue('userLinksExpanded', false);
