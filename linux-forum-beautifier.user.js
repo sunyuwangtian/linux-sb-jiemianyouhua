@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LINUX SB 现代化界面
 // @namespace    https://linux.sb/
-// @version      1.0.1
+// @version      1.0.2
 // @description  将 LINUX SB 重排为现代三栏卡片界面，全面对齐现代设计规范，保留原站登录、发帖、分页和主题功能。
 // @author       You
 // @match        https://linux.sb/*
@@ -2331,14 +2331,17 @@
       display: flex !important;
       align-items: center !important;
       justify-content: flex-start !important;
-      gap: 7px !important;
+      gap: 8px !important;
       min-height: 35px !important;
-      padding: 3px 0 !important;
+      padding: 4px 0 !important;
       text-decoration: none !important;
       color: var(--lsbm-text) !important;
       font-size: 13px !important;
       width: 100% !important;
       box-sizing: border-box !important;
+    }
+    html.${NS} .daily-hot-topics-list a::before {
+      display: none !important;
     }
     html.${NS} .daily-hot-topics-list .${NS}__hot-rank {
       width: 18px !important;
@@ -4213,14 +4216,20 @@
   }
 
   function enhanceHotTopics() {
-    const items = document.querySelectorAll('.daily-hot-topics-list > li');
-    items.forEach((item, index) => {
-      const link = item.querySelector(':scope > a') || item.querySelector('a');
-      if (!link || link.querySelector(`.${NS}__hot-rank`)) return;
-      const rank = document.createElement('span');
-      rank.className = `${NS}__hot-rank`;
-      rank.textContent = String(index + 1);
-      link.prepend(rank);
+    document.querySelectorAll('.daily-hot-topics-list').forEach((list) => {
+      const items = list.querySelectorAll(':scope > li');
+      items.forEach((item, index) => {
+        const link = item.querySelector(':scope > a') || item.querySelector('a');
+        if (!link) return;
+        let rank = link.querySelector(`.${NS}__hot-rank`);
+        if (!rank) {
+          rank = document.createElement('span');
+          rank.className = `${NS}__hot-rank`;
+          link.prepend(rank);
+        }
+        const label = String(index + 1);
+        if (rank.textContent !== label) rank.textContent = label;
+      });
     });
   }
 
@@ -4996,7 +5005,8 @@
       if (target.dataset.lsbAction === 'disable') teardown();
       if (target.closest(`.${NS}__settings-menu`) && target.dataset.lsbAction) closeSettings();
       if (target.hasAttribute('data-lsb-hot-refresh')) {
-        const list = document.querySelector('.daily-hot-topics-list');
+        const lists = [...document.querySelectorAll('.daily-hot-topics-list')];
+        const list = lists.find((el) => el.offsetParent !== null) || lists[0];
         if (list?.firstElementChild) list.append(list.firstElementChild);
         [...(list?.children || [])].forEach((item, index) => {
           const rank = item.querySelector(`.${NS}__hot-rank`);
