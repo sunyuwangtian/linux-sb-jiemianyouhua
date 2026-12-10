@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LINUX SB 现代化界面
 // @namespace    https://linux.sb/
-// @version      0.9.12
+// @version      1.0.1
 // @description  将 LINUX SB 重排为现代三栏卡片界面，全面对齐现代设计规范，保留原站登录、发帖、分页和主题功能。
 // @author       You
 // @match        https://linux.sb/*
@@ -277,27 +277,29 @@
       --lsbm-accent: #00b96b;
       --lsbm-accent-hover: #00a85f;
       --lsbm-accent-soft: #e8f7f0;
-      --lsbm-bg: #f5f7f9;
+      --lsbm-bg: #f6f8fa;
       --lsbm-panel: #ffffff;
-      --lsbm-text: #1f2329;
-      --lsbm-secondary: #4e5969;
+      --lsbm-header-bg: rgba(255, 255, 255, 0.82);
+      --lsbm-text: #111827;
+      --lsbm-secondary: #4b5563;
       --lsbm-muted: #86909c;
-      --lsbm-line: #eef1f4;
+      --lsbm-line: rgba(15, 23, 42, 0.065);
       --lsbm-radius: 14px;
-      --lsbm-shadow: 0 4px 20px rgba(0, 0, 0, 0.025);
+      --lsbm-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px rgba(15, 23, 42, 0.035);
       --lsbm-page: 1540px;
     }
     html.${NS}:is([data-themes-color-mode="dark"], [data-color-scheme-dark-mode-theme="dark"], [data-dark-mode-theme="dark"]) {
       --lsbm-accent: #51c995;
       --lsbm-accent-hover: #6dd9a9;
-      --lsbm-accent-soft: #18382c;
-      --lsbm-bg: #141719;
-      --lsbm-panel: #1e2225;
+      --lsbm-accent-soft: rgba(81, 201, 149, 0.14);
+      --lsbm-bg: #121518;
+      --lsbm-panel: #1a1e22;
+      --lsbm-header-bg: rgba(26, 30, 34, 0.82);
       --lsbm-text: #e6ebed;
       --lsbm-secondary: #a6b2ba;
       --lsbm-muted: #72808a;
-      --lsbm-line: #2b3236;
-      --lsbm-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+      --lsbm-line: rgba(255, 255, 255, 0.075);
+      --lsbm-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.32);
     }
     /* Hide the native fixed left rail so it never overlaps the custom left column. */
     html.${NS} .forum-enhancements-left-fixed {
@@ -309,15 +311,17 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
     }
 
-    /* Top Navigation Header */
+    /* Top Navigation Header (Glassmorphism) */
     html.${NS} .top {
       position: sticky;
       top: 0;
       z-index: 1000;
       height: 64px;
-      background: var(--lsbm-panel) !important;
-      border-bottom: 1px solid var(--lsbm-line);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02) !important;
+      background: var(--lsbm-header-bg) !important;
+      backdrop-filter: saturate(180%) blur(14px) !important;
+      -webkit-backdrop-filter: saturate(180%) blur(14px) !important;
+      border-bottom: 1px solid var(--lsbm-line) !important;
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.02) !important;
     }
     html.${NS} .top .bar {
       position: relative;
@@ -542,7 +546,7 @@
       white-space: nowrap;
       position: relative;
       z-index: 11;
-      background: var(--lsbm-panel);
+      background: transparent;
     }
     .${NS}__top-actions a {
       color: var(--lsbm-secondary);
@@ -917,28 +921,28 @@
       display: none;
     }
     .${NS}__left-panel {
-      padding: 12px;
+      padding: 4px 2px;
       display: flex;
       flex-direction: column;
-      border: 1px solid var(--lsbm-line);
-      border-radius: var(--lsbm-radius);
-      background: var(--lsbm-panel);
-      box-shadow: var(--lsbm-shadow);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
     }
     .${NS}__nav {
       display: grid;
-      gap: 4px;
+      gap: 3px;
     }
     .${NS}__nav a,
     .${NS}__nav button,
     .${NS}__left-panel a,
     .${NS}__left-panel button {
-      min-height: 44px;
-      padding: 0 14px !important;
+      min-height: 40px;
+      padding: 0 12px !important;
       display: flex !important;
       align-items: center !important;
       justify-content: flex-start !important;
-      gap: 12px !important;
+      gap: 11px !important;
       border: 0 !important;
       outline: 0 !important;
       box-shadow: none !important;
@@ -950,7 +954,7 @@
       text-align: left !important;
       text-decoration: none !important;
       cursor: pointer !important;
-      transition: all 0.15s ease !important;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease !important;
       width: 100% !important;
       box-sizing: border-box !important;
     }
@@ -960,6 +964,7 @@
       width: 18px !important;
       height: 18px !important;
       margin: 0 !important;
+      opacity: 0.78;
     }
     .${NS}__nav .${NS}__nav-label {
       flex: 1 1 auto !important;
@@ -969,18 +974,24 @@
     .${NS}__nav button:hover,
     .${NS}__left-panel a:hover,
     .${NS}__left-panel button:hover {
-      color: var(--lsbm-accent) !important;
-      background: var(--lsbm-accent-soft) !important;
+      color: var(--lsbm-text) !important;
+      background: color-mix(in srgb, var(--lsbm-text) 5%, transparent) !important;
+    }
+    .${NS}__nav a:hover svg,
+    .${NS}__nav button:hover svg {
+      opacity: 1;
     }
     .${NS}__nav a.is-active,
     .${NS}__nav button.is-active {
       color: var(--lsbm-accent) !important;
-      background: var(--lsbm-accent-soft) !important;
-      font-weight: 700 !important;
+      background: var(--lsbm-panel) !important;
+      font-weight: 650 !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 0 0 1px var(--lsbm-line) !important;
     }
     .${NS}__nav a.is-active svg,
     .${NS}__nav button.is-active svg {
       stroke: var(--lsbm-accent) !important;
+      opacity: 1;
     }
     .${NS}__separator {
       height: 1px;
@@ -988,23 +999,25 @@
       background: var(--lsbm-line);
     }
 
-    /* Native forum list, relocated into the unused left-column space */
+    /* Native forum list, integrated cleanly into the borderless left rail */
     .${NS}__left-forums {
       min-height: 0;
       max-height: 420px;
-      margin: 12px 2px 10px;
-      padding: 12px 8px 8px;
+      margin: 12px 0 8px;
+      padding: 10px 2px 4px;
       overflow-y: auto;
-      border: 1px solid var(--lsbm-line);
-      border-radius: 10px;
-      background: color-mix(in srgb, var(--lsbm-panel) 96%, var(--lsbm-bg));
+      border: 0;
+      border-top: 1px solid var(--lsbm-line);
+      border-radius: 0;
+      background: transparent;
       scrollbar-width: thin;
     }
     .${NS}__left-forums-title {
-      margin: 0 4px 7px;
-      color: var(--lsbm-text);
-      font-size: 13px;
-      font-weight: 700;
+      margin: 0 6px 8px;
+      color: var(--lsbm-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
       line-height: 1.4;
     }
     html.${NS} .sidebar .${NS}__forum-source {
@@ -1051,21 +1064,23 @@
     }
     html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list a {
       width: 100% !important;
-      min-height: 45px !important;
+      min-height: 44px !important;
       margin: 0 !important;
-      padding: 7px 5px 6px 17px !important;
+      padding: 7px 6px 6px 17px !important;
       display: flex !important;
       flex-direction: column !important;
       align-items: flex-start !important;
       justify-content: center !important;
-      gap: 4px !important;
-      border-radius: 6px !important;
-      background: var(--lsbm-bg) !important;
+      gap: 3px !important;
+      border-radius: 8px !important;
+      background: color-mix(in srgb, var(--lsbm-panel) 72%, transparent) !important;
+      box-shadow: 0 0 0 1px var(--lsbm-line) !important;
       box-sizing: border-box !important;
       text-align: left !important;
     }
     html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list a:hover {
-      background: var(--lsbm-accent-soft) !important;
+      background: var(--lsbm-panel) !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 0 0 1px var(--lsbm-line) !important;
     }
     html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-name,
     html.${NS} .${NS}__left-forums .forum-enhancements-sidebar-list a .forum-name,
@@ -1106,24 +1121,26 @@
       background: linear-gradient(180deg, #221e16 0%, #1a1711 100%);
     }
 
-    /* Left Sidebar Native Widgets: 站务公告 & 24小时之星 */
+    /* Left Sidebar Native Widgets: 站务公告 & 24小时之星 (Borderless seamless rail) */
     .${NS}__left-card {
-      padding: 12px 14px;
-      border: 1px solid var(--lsbm-line);
-      border-radius: var(--lsbm-radius);
-      background: var(--lsbm-panel);
-      box-shadow: var(--lsbm-shadow);
+      padding: 12px 4px 4px;
+      border: 0;
+      border-top: 1px solid var(--lsbm-line);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
     }
     .${NS}__left-card-title {
-      margin: 0 0 8px;
-      color: var(--lsbm-text);
-      font-size: 13px;
-      font-weight: 700;
+      margin: 0 6px 8px;
+      color: var(--lsbm-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
       line-height: 1.3;
     }
     .${NS}__left-announcements ul {
       display: grid;
-      gap: 6px;
+      gap: 4px;
       margin: 0;
       padding: 0;
       list-style: none;
@@ -1138,18 +1155,20 @@
       align-items: center !important;
       justify-content: space-between !important;
       min-height: 30px !important;
-      padding: 5px 9px !important;
+      padding: 5px 10px !important;
       border-radius: 8px !important;
-      background: var(--lsbm-bg) !important;
+      background: color-mix(in srgb, var(--lsbm-panel) 72%, transparent) !important;
+      box-shadow: 0 0 0 1px var(--lsbm-line) !important;
       color: var(--lsbm-secondary) !important;
       font-size: 12px !important;
       font-weight: 500 !important;
       text-decoration: none !important;
-      transition: background 0.15s, color 0.15s !important;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s !important;
     }
     .${NS}__left-announcements a:hover {
-      background: var(--lsbm-accent-soft) !important;
+      background: var(--lsbm-panel) !important;
       color: var(--lsbm-accent) !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 0 0 1px var(--lsbm-line) !important;
     }
     .${NS}__left-stars .daily_star_item {
       padding: 8px 0;
@@ -1283,13 +1302,19 @@
     /* Left Sidebar Signature Card */
     .${NS}__signature-card {
       margin-top: auto;
-      padding: 10px 12px;
+      padding: 10px 8px 4px;
       display: flex;
       align-items: center;
-      gap: 10px;
-      border-radius: 10px;
-      background: var(--lsbm-bg);
-      border: 1px solid var(--lsbm-line);
+      gap: 9px;
+      border-radius: 0;
+      background: transparent;
+      border: 0;
+      border-top: 1px solid var(--lsbm-line);
+      opacity: 0.78;
+      transition: opacity 0.15s ease;
+    }
+    .${NS}__signature-card:hover {
+      opacity: 1;
     }
     .${NS}__signature-logo {
       width: 24px;
@@ -1361,6 +1386,11 @@
     .${NS}__toolbar-filter {
       position: relative;
       flex: 0 0 auto;
+    }
+    @media (min-width: 901px) {
+      .${NS}__toolbar-filter {
+        display: none !important;
+      }
     }
     html.${NS} .topic-toolbar .${NS}__toolbar-filter-trigger {
       display: inline-flex !important;
@@ -1478,25 +1508,43 @@
       list-style: none;
     }
     html.${NS} .post-list > .post-item {
-      min-height: 64px;
+      position: relative;
+      min-height: 68px;
       margin: 0 !important;
-      padding: 12px 18px !important;
+      padding: 14px 20px !important;
       display: grid !important;
       grid-template-columns: 42px minmax(0, 1fr) auto;
       gap: 14px;
       align-items: center;
       border: 0 !important;
-      border-bottom: 1px solid var(--lsbm-line) !important;
+      border-bottom: 0 !important;
       border-radius: 0 !important;
       background: var(--lsbm-panel) !important;
       box-shadow: none !important;
-      transition: background 0.15s ease;
+      transition: background 0.16s ease;
     }
-    html.${NS} .post-list > .post-item:last-child {
-      border-bottom: 0 !important;
+    html.${NS} .post-list:not(.topic-post-list) > .post-item::after {
+      content: "";
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 0;
+      height: 1px;
+      background: var(--lsbm-line);
+      pointer-events: none;
+    }
+    html.${NS} .post-list:not(.topic-post-list) > .post-item:last-child::after {
+      display: none;
+    }
+    html.${NS} .post-list:not(.topic-post-list) > .post-item.topic-pinned {
+      background: color-mix(in srgb, var(--lsbm-accent-soft) 24%, var(--lsbm-panel)) !important;
+      box-shadow: inset 2px 0 0 color-mix(in srgb, var(--lsbm-accent) 55%, transparent) !important;
     }
     html.${NS} .post-list > .post-item:hover {
-      background: var(--lsbm-bg) !important;
+      background: color-mix(in srgb, var(--lsbm-bg) 72%, var(--lsbm-panel)) !important;
+    }
+    html.${NS} .post-list > .post-item:hover .post-list-stats strong {
+      color: var(--lsbm-text) !important;
     }
     html.${NS} .post-avatar {
       width: 42px !important;
@@ -1531,9 +1579,12 @@
       text-overflow: ellipsis;
       white-space: nowrap;
       color: var(--lsbm-text) !important;
-      font-size: 14.5px !important;
+      font-size: 15px !important;
       font-weight: 600 !important;
+      letter-spacing: -0.01em;
+      line-height: 1.45;
       text-decoration: none;
+      transition: color 0.15s ease;
     }
     html.${NS} .post-title:visited {
       color: var(--lsbm-muted) !important;
@@ -2011,20 +2062,26 @@
     }
     .${NS}__user-cta {
       width: 100% !important;
-      height: 38px !important;
+      height: 39px !important;
       margin-top: 16px !important;
       border: 0 !important;
-      border-radius: 8px !important;
-      background: var(--lsbm-accent) !important;
+      border-radius: 10px !important;
+      background: linear-gradient(135deg, #00c471 0%, #00a85f 100%) !important;
       color: #ffffff !important;
       font-size: 13.5px !important;
       font-weight: 600 !important;
+      letter-spacing: 0.01em !important;
       cursor: pointer !important;
-      transition: background 0.15s !important;
-      box-shadow: none !important;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease !important;
+      box-shadow: 0 4px 12px rgba(0, 185, 107, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
     }
     .${NS}__user-cta:hover {
-      background: var(--lsbm-accent-hover) !important;
+      transform: translateY(-1px) !important;
+      filter: brightness(1.03) !important;
+      box-shadow: 0 6px 16px rgba(0, 185, 107, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    }
+    .${NS}__user-cta:active {
+      transform: translateY(0) !important;
     }
     /* Native 6-stat grid (.user-follow-panel-info) inside User Card */
     html.${NS} .sidebar .user-card .user-follow-panel-info {
@@ -2033,10 +2090,11 @@
       gap: 8px 6px !important;
       margin: 14px 0 0 !important;
       padding: 10px 8px !important;
-      border: 1px solid var(--lsbm-line) !important;
-      border-radius: 10px !important;
-      background: var(--lsbm-bg) !important;
+      border: 0 !important;
+      border-radius: 11px !important;
+      background: color-mix(in srgb, var(--lsbm-bg) 82%, var(--lsbm-panel)) !important;
       text-align: center !important;
+      font-variant-numeric: tabular-nums !important;
     }
     html.${NS} .sidebar .user-card .user-follow-panel-info > a,
     html.${NS} .sidebar .user-card .user-follow-panel-info > span,
@@ -2283,28 +2341,44 @@
       box-sizing: border-box !important;
     }
     html.${NS} .daily-hot-topics-list .${NS}__hot-rank {
-      width: 17px !important;
-      height: 17px !important;
-      min-width: 17px !important;
-      flex: 0 0 17px !important;
+      width: 18px !important;
+      height: 18px !important;
+      min-width: 18px !important;
+      flex: 0 0 18px !important;
       display: inline-flex !important;
       align-items: center !important;
       justify-content: center !important;
-      border-radius: 4px !important;
-      background: #8c9ba5 !important;
-      color: #ffffff !important;
-      font-size: 10px !important;
+      border-radius: 5px !important;
+      background: var(--lsbm-bg) !important;
+      color: var(--lsbm-muted) !important;
+      font-size: 10.5px !important;
       font-weight: 700 !important;
+      font-variant-numeric: tabular-nums !important;
       line-height: 1 !important;
     }
     html.${NS} .daily-hot-topics-list > li:nth-child(1) .${NS}__hot-rank {
-      background: #ff4d4f !important;
+      background: #fff1f0 !important;
+      color: #cf1322 !important;
     }
     html.${NS} .daily-hot-topics-list > li:nth-child(2) .${NS}__hot-rank {
-      background: #fa8c16 !important;
+      background: #fff7e6 !important;
+      color: #d46b08 !important;
     }
     html.${NS} .daily-hot-topics-list > li:nth-child(3) .${NS}__hot-rank {
-      background: #faad14 !important;
+      background: #fefbe6 !important;
+      color: #ad8b00 !important;
+    }
+    html.${NS}:is([data-themes-color-mode="dark"], [data-color-scheme-dark-mode-theme="dark"], [data-dark-mode-theme="dark"]) .daily-hot-topics-list > li:nth-child(1) .${NS}__hot-rank {
+      background: rgba(255, 77, 79, 0.16) !important;
+      color: #ff7875 !important;
+    }
+    html.${NS}:is([data-themes-color-mode="dark"], [data-color-scheme-dark-mode-theme="dark"], [data-dark-mode-theme="dark"]) .daily-hot-topics-list > li:nth-child(2) .${NS}__hot-rank {
+      background: rgba(250, 140, 22, 0.16) !important;
+      color: #ffa940 !important;
+    }
+    html.${NS}:is([data-themes-color-mode="dark"], [data-color-scheme-dark-mode-theme="dark"], [data-dark-mode-theme="dark"]) .daily-hot-topics-list > li:nth-child(3) .${NS}__hot-rank {
+      background: rgba(250, 173, 20, 0.16) !important;
+      color: #ffd666 !important;
     }
     html.${NS} .daily-hot-topics-list .daily-hot-topics-content {
       flex: 1 1 auto !important;
@@ -3238,6 +3312,10 @@
       .${NS}__left-panel {
         min-height: 0;
         padding: 6px;
+        border: 1px solid var(--lsbm-line);
+        border-radius: var(--lsbm-radius);
+        background: var(--lsbm-panel);
+        box-shadow: var(--lsbm-shadow);
       }
       .${NS}__nav {
         grid-template-columns: repeat(5, 1fr);
